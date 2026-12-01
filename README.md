@@ -40,6 +40,10 @@ Tap **Start** on side 1: intro countdown → side 1 speaks and taps **Done** →
 **完成** → transcript → back to side 1, until **End** → mahjong tile fall → idle. Leave a recording
 alone and it ends itself after 60 s. The mock script cycles, so the loop can run as long as you like.
 
-Debug controls sit bottom-left on side 1: the outlined button shows the current state and skips to the
-next one without waiting; while processing, a red **fail** button sends that turn to the error state
-so you can try **Retry** / **Skip** (重試 / 略過) on either face.
+Every button lives in a bottom bar on its own face: side 1 has **End** bottom-left and the turn's
+action (**Start** / **Done** / **Retry** + **Skip**) bottom-right; side 2's **完成** and **重試** /
+**略過** span its far edge so they're closest to the other person's hand.
+
+Debug controls (Debug builds only) sit in the middle of side 1's bar: the outlined pill shows the
+current state and skips to the next one without waiting; while processing, a red **fail** pill sends
+that turn to the error state so you can try Retry / Skip on either face.

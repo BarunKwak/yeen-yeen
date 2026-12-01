@@ -3,8 +3,9 @@ import SwiftUI
 /// One of the two faces of the phone. Purely presentational: it renders a `FacePhase` and never
 /// decides what comes next. The parent handles rotation so side 2 reads upright from across the table.
 ///
-/// Buttons that belong to a face (Done, Retry, Skip) are rendered here so they rotate with it;
-/// the parent supplies the intents.
+/// Every button that belongs to a face (Start, End, Done, Retry, Skip) is rendered here, anchored to
+/// the face's bottom edge, so it rotates with the face and never jumps between phases. The parent
+/// supplies the intents; a `nil` closure hides that button.
 struct FaceView: View {
     let side: Side
     let phase: FacePhase
@@ -15,6 +16,8 @@ struct FaceView: View {
     var line: TranscriptLine? = nil
     /// The previous line, kept in a strip at the top while the next turn happens.
     var pinnedLine: TranscriptLine? = nil
+    var onStart: (() -> Void)? = nil
+    var onEnd: (() -> Void)? = nil
     var onDone: (() -> Void)? = nil
     var onRetry: (() -> Void)? = nil
     var onSkip: (() -> Void)? = nil
@@ -23,19 +26,30 @@ struct FaceView: View {
     private var copy: FaceCopy { FaceCopy.forSide(side) }
     private var colors: FaceColors { FaceColors.forSide(side) }
 
+    /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
+    private let actionBarHeight: CGFloat = 64
+
     var body: some View {
         ZStack {
             colors.background
 
-            content
-                .padding(Theme.facePadding)
-                .transition(.flip)
-                .id(phase)
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                content
+                    .padding(.horizontal, Theme.facePadding)
+                    .transition(.flip)
+                    .id(phase)
+                Spacer(minLength: 0)
+                actionBar
+                    .frame(height: actionBarHeight)
+                    .padding(.horizontal, Theme.facePadding * 0.6)
+                    .padding(.bottom, Theme.facePadding * 0.5)
+            }
 
             if let pinnedLine, phase.showsPinnedLine {
                 pinnedStrip(pinnedLine)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, Theme.facePadding * 0.6)
+                    .padding(.top, Theme.facePadding)
                     .padding(.horizontal, Theme.facePadding * 0.6)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
@@ -71,10 +85,9 @@ struct FaceView: View {
             }
         case .recording:
             VStack(spacing: 18) {
-                headline(copy.speakNow, secondary: copy.speakNowSecondary)
+                headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
                 micIndicator
-                if let onDone {
-                    faceButton(copy.doneButton, prominent: true, action: onDone)
+                if onDone != nil {
                     Text(copy.doneHint).font(Theme.body(15)).opacity(0.6)
                 }
             }
@@ -83,14 +96,14 @@ struct FaceView: View {
                 Image(systemName: "ear")
                     .font(.system(size: 36, weight: .semibold))
                     .symbolEffect(.pulse, isActive: true)
-                headline(copy.listening, secondary: copy.listeningSecondary)
+                headline(copy.listening, secondary: copy.listeningSecondary, size: 36)
             }
         case .translating:
             VStack(spacing: 14) {
                 Image(systemName: "ellipsis.bubble.fill")
                     .font(.system(size: 36, weight: .semibold))
                     .symbolEffect(.variableColor.iterative, isActive: true)
-                headline(copy.translating, secondary: nil)
+                headline(copy.translating, secondary: nil, size: 36)
             }
         case .wait:
             waitPulse
@@ -101,21 +114,58 @@ struct FaceView: View {
                 Image(systemName: "exclamationmark.bubble")
                     .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(colors.accent)
-                headline(copy.error, secondary: copy.errorSecondary)
-                HStack(spacing: 12) {
-                    if let onRetry {
-                        faceButton(copy.retryButton, prominent: true, action: onRetry)
-                    }
-                    if let onSkip {
-                        faceButton(copy.skipButton, prominent: false, action: onSkip)
-                    }
-                }
+                headline(copy.error, secondary: copy.errorSecondary, size: 36)
             }
         case .errorOther:
-            headline(copy.oneMoment, secondary: nil)
+            headline(copy.oneMoment, secondary: nil, size: 36)
                 .opacity(0.7)
         case .ending:
             headline(copy.thanks, secondary: copy.thanksSecondary, size: 44)
+        }
+    }
+
+    // MARK: Bottom action bar
+
+    /// Side 1: End sits bottom-left, the turn's call to action bottom-right (same spot as Start).
+    /// Side 2: the call to action spans the far edge so a stranger can't miss it.
+    @ViewBuilder
+    private var actionBar: some View {
+        switch side {
+        case .side1:
+            HStack(spacing: 12) {
+                if let onEnd, phase != .idle, phase != .ending {
+                    quietButton(copy.endButton, action: onEnd)
+                }
+                Spacer()
+                primaryActions(fullWidth: false)
+            }
+        case .side2:
+            primaryActions(fullWidth: true)
+        }
+    }
+
+    @ViewBuilder
+    private func primaryActions(fullWidth: Bool) -> some View {
+        switch phase {
+        case .idle:
+            if let onStart {
+                faceButton(copy.startButton, prominent: true, fullWidth: fullWidth, action: onStart)
+            }
+        case .recording:
+            if let onDone {
+                faceButton(copy.doneButton, prominent: true, fullWidth: fullWidth, action: onDone)
+            }
+        case .error:
+            HStack(spacing: 12) {
+                if let onSkip {
+                    faceButton(copy.skipButton, prominent: false, fullWidth: fullWidth, action: onSkip)
+                }
+                if let onRetry {
+                    faceButton(copy.retryButton, prominent: true, fullWidth: fullWidth, action: onRetry)
+                }
+            }
+        default:
+            EmptyView()
         }
     }
 
@@ -167,15 +217,34 @@ struct FaceView: View {
             .textCase(.uppercase)
     }
 
-    private func faceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+    private func faceButton(
+        _ title: String,
+        prominent: Bool,
+        fullWidth: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
         Button(action: action) {
             Text(title)
                 .font(Theme.label(18))
                 .padding(.horizontal, 36)
                 .padding(.vertical, 16)
                 .frame(minWidth: 140)
-                .background(Capsule().fill(prominent ? colors.accent : colors.card))
-                .foregroundStyle(prominent ? Theme.cream : colors.foreground)
+                .frame(maxWidth: fullWidth ? .infinity : nil)
+                .background(Capsule().fill(prominent ? colors.buttonFill : colors.card))
+                .foregroundStyle(prominent ? colors.buttonText : colors.foreground)
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// Small, low-emphasis button (End).
+    private func quietButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(Theme.label(14))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Capsule().stroke(colors.foreground.opacity(0.3), lineWidth: 1))
+                .foregroundStyle(colors.foreground.opacity(0.7))
         }
         .buttonStyle(.plain)
     }
@@ -332,6 +401,8 @@ private struct FaceCopy {
     let readySecondary: String?
     let speakNow: String
     let speakNowSecondary: String?
+    let startButton: String
+    let endButton: String
     let doneButton: String
     let doneHint: String
     let listening: String
@@ -361,6 +432,8 @@ private struct FaceCopy {
                 readySecondary: nil,
                 speakNow: "Speak now",
                 speakNowSecondary: nil,
+                startButton: "Start",
+                endButton: "End",
                 doneButton: "Done",
                 doneHint: "Tap Done when you've finished",
                 listening: "Listening…",
@@ -388,6 +461,8 @@ private struct FaceCopy {
                 readySecondary: "Ready",
                 speakNow: "請說話",
                 speakNowSecondary: "Speak now",
+                startButton: "開始",
+                endButton: "結束",
                 doneButton: "完成",
                 doneHint: "說完請按「完成」",
                 listening: "對方正在說話…",
@@ -410,11 +485,16 @@ private struct FaceCopy {
     }
 }
 
+/// Red only ever sits on cream: on the green face it has too little contrast, so side 2's
+/// icons and buttons use cream instead.
 private struct FaceColors {
     let background: Color
     let foreground: Color
+    /// Icon emphasis (mic, alert).
     let accent: Color
     let card: Color
+    let buttonFill: Color
+    let buttonText: Color
 
     static func forSide(_ side: Side) -> FaceColors {
         switch side {
@@ -423,14 +503,18 @@ private struct FaceColors {
                 background: Theme.cream,
                 foreground: Theme.ink,
                 accent: Theme.red,
-                card: Theme.green.opacity(0.08)
+                card: Theme.green.opacity(0.08),
+                buttonFill: Theme.green,
+                buttonText: Theme.cream
             )
         case .side2:
             return FaceColors(
                 background: Theme.green,
                 foreground: Theme.onGreen,
-                accent: Theme.red,
-                card: Theme.cream.opacity(0.12)
+                accent: Theme.onGreen,
+                card: Theme.cream.opacity(0.12),
+                buttonFill: Theme.cream,
+                buttonText: Theme.green
             )
         }
     }
@@ -454,6 +538,8 @@ private struct FacePreview: View {
             countdown: countdown,
             line: MockExchange.sample[0].side1,
             pinnedLine: pinned ? MockExchange.sample[0].side2 : nil,
+            onStart: side == .side1 ? {} : nil,
+            onEnd: side == .side1 ? {} : nil,
             onDone: {},
             onRetry: {},
             onSkip: {},

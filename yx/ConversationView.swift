@@ -48,7 +48,7 @@ struct ConversationView: View {
 
     // MARK: Layout
 
-    /// Side 2 on top (flipped), side 1 on the bottom with the controls.
+    /// Side 2 on top (flipped), side 1 on the bottom. Each face owns its own buttons.
     private var splitFaces: some View {
         ZStack {
             VStack(spacing: 0) {
@@ -61,10 +61,9 @@ struct ConversationView: View {
 
                 face(.side1)
                     .overlay(alignment: .bottom) {
-                    controls
-                        .padding(.horizontal, Theme.facePadding * 0.6)
-                        .padding(.bottom, Theme.facePadding * 0.8)
-                }
+                        debugControls
+                            .padding(.bottom, Theme.facePadding * 0.5 + 14)
+                    }
             }
 
             if model.state == .ending {
@@ -84,6 +83,8 @@ struct ConversationView: View {
             countdown: model.countdown,
             line: model.currentLine,
             pinnedLine: model.pinnedLine,
+            onStart: side == .side1 ? { model.start() } : nil,
+            onEnd: side == .side1 ? { model.end() } : nil,
             onDone: { model.done() },
             onRetry: { model.retry() },
             onSkip: { model.skip() },
@@ -91,36 +92,21 @@ struct ConversationView: View {
         )
     }
 
-    // MARK: Controls (side 1 only)
+    // MARK: Debug controls (Debug builds only; sit in the free middle of side 1's action bar)
 
-    private var controls: some View {
-        HStack(spacing: 12) {
+    @ViewBuilder
+    private var debugControls: some View {
+        #if DEBUG
+        HStack(spacing: 8) {
             debugAdvanceButton
             if model.state.isProcessing {
                 debugFailButton
             }
-            Spacer()
-            primaryButton
         }
-    }
-
-    private var primaryButton: some View {
-        Button {
-            if model.state == .idle {
-                model.start()
-            } else {
-                model.end()
-            }
-        } label: {
-            Text(model.state == .idle ? "Start" : "End")
-                .font(Theme.label(16))
-                .padding(.horizontal, 22)
-                .padding(.vertical, 12)
-                .background(Capsule().fill(model.state == .idle ? Theme.green : Theme.red))
-                .foregroundStyle(Theme.cream)
-        }
-        .disabled(model.state == .ending)
-        .opacity(model.state == .ending ? 0.4 : 1)
+        .opacity(0.6)
+        #else
+        EmptyView()
+        #endif
     }
 
     /// Debug: skip the timers and jump to the next state.
