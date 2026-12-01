@@ -1,0 +1,233 @@
+import Foundation
+import Observation
+
+/// One mock round trip: side 1 speaks, then side 2 answers.
+///
+/// TODO(speech): replace with live recognition results.
+/// TODO(translation): replace with the translation service response.
+struct MockExchange {
+    let side1: TranscriptLine
+    let side2: TranscriptLine
+
+    static let sample: [MockExchange] = [
+        MockExchange(
+            side1: TranscriptLine(
+                speaker: .side1,
+                english: "Hi! Could we get a table for two, please?",
+                other: "你好！請問可以要一張兩位的檯嗎？"
+            ),
+            side2: TranscriptLine(
+                speaker: .side2,
+                english: "Of course. Would you like to sit by the window?",
+                other: "當然可以。想坐窗邊嗎？"
+            )
+        ),
+        MockExchange(
+            side1: TranscriptLine(
+                speaker: .side1,
+                english: "Yes, by the window would be lovely. Thank you.",
+                other: "好呀，窗邊就最好。多謝。"
+            ),
+            side2: TranscriptLine(
+                speaker: .side2,
+                english: "This way, please. The menu is on the table.",
+                other: "請跟我嚟。菜單喺檯上面。"
+            )
+        ),
+    ]
+}
+
+/// Owns the conversation state and advances it. All transition logic lives here (and in
+/// `ConversationState.next(hasMoreExchanges:)`); views only render and send intents.
+@MainActor
+@Observable
+final class ConversationViewModel {
+    // MARK: Observable state
+
+    private(set) var state: ConversationState = .idle
+
+    /// Current "3, 2, 1" value while a state's entry countdown is running; `nil` otherwise.
+    private(set) var countdown: Int?
+
+    /// The line being shown during `showingTranscriptSide1` / `showingTranscriptSide2`.
+    private(set) var currentLine: TranscriptLine?
+
+    /// Everything said so far in this conversation.
+    /// TODO(persistence): store finished conversations for the history screen.
+    private(set) var history: [TranscriptLine] = []
+
+    /// When `false`, states never advance on their own; use `advance()` (debug button).
+    var autoAdvances: Bool
+
+    // MARK: Dependencies
+
+    private let sounds: SoundPlayer
+    private let script: [MockExchange]
+    /// Multiplier applied to every delay. `1` is real time; previews and tests can speed things up.
+    private let timeScale: Double
+
+    private var exchangeIndex = 0
+    private var stateTask: Task<Void, Never>?
+
+    init(
+        sounds: SoundPlayer = .shared,
+        script: [MockExchange] = MockExchange.sample,
+        initialState: ConversationState = .idle,
+        autoAdvances: Bool = true,
+        timeScale: Double = 1
+    ) {
+        self.sounds = sounds
+        self.script = script
+        self.autoAdvances = autoAdvances
+        self.timeScale = timeScale
+        enter(initialState)
+    }
+
+    // MARK: Derived
+
+    var isCountingDown: Bool { countdown != nil }
+
+    func phase(for side: Side) -> FacePhase {
+        state.phase(for: side, isCountingDown: isCountingDown)
+    }
+
+    private var hasMoreExchanges: Bool {
+        exchangeIndex + 1 < script.count
+    }
+
+    private var currentExchange: MockExchange? {
+        script.indices.contains(exchangeIndex) ? script[exchangeIndex] : nil
+    }
+
+    // MARK: Intents
+
+    /// Start a new conversation from `idle`.
+    func start() {
+        guard state == .idle else { return }
+        advance()
+    }
+
+    /// End the conversation right now, from any running state.
+    func end() {
+        guard state.isConversationRunning else { return }
+        enter(.ending)
+    }
+
+    /// Move to the next state immediately, cancelling any running timer. Used by the debug button.
+    func advance() {
+        let next = state.next(hasMoreExchanges: hasMoreExchanges)
+        if state == .showingTranscriptSide2, next == .recordingSide1 {
+            exchangeIndex += 1
+        }
+        enter(next)
+    }
+
+    /// Drop everything and go back to `idle`.
+    func reset() {
+        enter(.idle)
+    }
+
+    // MARK: Transitions
+
+    private func enter(_ newState: ConversationState) {
+        stateTask?.cancel()
+        stateTask = nil
+        countdown = nil
+
+        state = newState
+        apply(entering: newState)
+        playCue(entering: newState)
+
+        stateTask = Task { [weak self] in
+            await self?.runTimers(for: newState)
+        }
+    }
+
+    /// Side effects on entering a state (data, not timing).
+    private func apply(entering newState: ConversationState) {
+        switch newState {
+        case .idle:
+            exchangeIndex = 0
+            currentLine = nil
+        case .intro:
+            exchangeIndex = 0
+            currentLine = nil
+            history = []
+        case .recordingSide1, .recordingSide2:
+            // TODO(speech): start the recognizer for this side here.
+            currentLine = nil
+        case .translatingSide1, .translatingSide2:
+            // TODO(translation): send the recognized text off for translation here.
+            break
+        case .showingTranscriptSide1:
+            if let line = currentExchange?.side1 {
+                currentLine = line
+                history.append(line)
+            }
+        case .showingTranscriptSide2:
+            if let line = currentExchange?.side2 {
+                currentLine = line
+                history.append(line)
+            }
+        case .ending:
+            currentLine = nil
+        }
+    }
+
+    private func playCue(entering newState: ConversationState) {
+        switch newState {
+        case .intro: sounds.play(.shuffle)
+        case .recordingSide1: sounds.play(.pong)
+        case .showingTranscriptSide1, .showingTranscriptSide2: sounds.play(.clack)
+        case .ending: sounds.play(.shuffle)
+        default: break
+        }
+    }
+
+    /// Runs the entry countdown and the auto-advance delay for a state. Cancelled by `enter(_:)`.
+    private func runTimers(for enteredState: ConversationState) async {
+        guard !Task.isCancelled else { return }
+        do {
+            if enteredState.countdownSeconds > 0 {
+                for tick in stride(from: enteredState.countdownSeconds, through: 1, by: -1) {
+                    countdown = tick
+                    sounds.play(.countdownBeep)
+                    try await sleep(.seconds(1))
+                }
+                countdown = nil
+                if enteredState == .recordingSide2 {
+                    sounds.play(.pong)
+                }
+            }
+
+            guard autoAdvances, let delay = enteredState.autoAdvanceDelay else { return }
+            try await sleep(delay)
+            guard !Task.isCancelled, state == enteredState else { return }
+            advance()
+        } catch {
+            // Cancelled: a newer state took over.
+        }
+    }
+
+    private func sleep(_ duration: Duration) async throws {
+        try await Task.sleep(for: duration * timeScale)
+    }
+}
+
+// MARK: - Previews
+
+#if DEBUG
+extension ConversationViewModel {
+    /// A frozen view model parked in `state`, for previews.
+    static func preview(_ state: ConversationState, countdown: Int? = nil) -> ConversationViewModel {
+        let model = ConversationViewModel(
+            sounds: SoundPlayer(bundle: .main),
+            initialState: state,
+            autoAdvances: false
+        )
+        model.stateTask?.cancel()
+        model.countdown = countdown
+        return model
+    }
+}
+#endif
