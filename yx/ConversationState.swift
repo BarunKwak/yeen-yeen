@@ -25,18 +25,32 @@ enum FacePhase: Hashable {
     case greeting
     /// "READY 3, 2, 1" before this side records.
     case countdown
-    /// This side is being recorded.
+    /// This side is being recorded; shows the DONE button.
     case recording
-    /// The other side is being recorded; show a quiet listening hint.
+    /// The other side is being recorded.
     case listening
-    /// This side spoke and is waiting for the translation.
+    /// This side spoke and is waiting for its message to be processed.
     case translating
-    /// The other side spoke; big "WAIT ONE MOMENT" pulse.
+    /// The other side spoke; their message is being processed. Pulsing "one moment".
     case wait
     /// Show the current transcript line.
     case transcript
+    /// This side's message couldn't be processed; shows RETRY / SKIP.
+    case error
+    /// The other side's message failed; quiet "one moment".
+    case errorOther
     /// Conversation is wrapping up.
     case ending
+
+    /// Whether the pinned previous line should be shown above this phase's content.
+    var showsPinnedLine: Bool {
+        switch self {
+        case .countdown, .recording, .listening, .translating, .wait, .error, .errorOther:
+            return true
+        case .idle, .greeting, .transcript, .ending:
+            return false
+        }
+    }
 }
 
 /// One utterance in the conversation, in both languages.
@@ -64,35 +78,61 @@ struct TranscriptLine: Identifiable, Equatable {
     }
 }
 
-/// The explicit conversation state machine. All transitions live in `next(hasMoreExchanges:)`.
+/// The explicit conversation state machine. All transitions live in `next`, `retry` and `end`.
+///
+/// The loop runs until side 1 taps END. Recording states end when that side taps DONE (or hits the
+/// time cap); processing states end when the transcription + translation round trip returns.
 enum ConversationState: String, CaseIterable, Identifiable {
     case idle
     case intro
     case recordingSide1
-    case translatingSide1
+    case processingSide1
     case showingTranscriptSide1
     case recordingSide2
-    case translatingSide2
+    case processingSide2
     case showingTranscriptSide2
+    /// Side 1's message couldn't be transcribed or translated.
+    case failedSide1
+    /// Side 2's message couldn't be transcribed or translated.
+    case failedSide2
     case ending
 
     var id: String { rawValue }
 
     // MARK: Transitions
 
-    /// The single source of truth for state transitions.
-    /// - Parameter hasMoreExchanges: whether another round of side 1 → side 2 should run before ending.
-    func next(hasMoreExchanges: Bool) -> ConversationState {
+    /// The normal forward transition. For a failed state this is the SKIP path: the turn passes to the other side.
+    var next: ConversationState {
         switch self {
         case .idle: return .intro
         case .intro: return .recordingSide1
-        case .recordingSide1: return .translatingSide1
-        case .translatingSide1: return .showingTranscriptSide1
+        case .recordingSide1: return .processingSide1
+        case .processingSide1: return .showingTranscriptSide1
         case .showingTranscriptSide1: return .recordingSide2
-        case .recordingSide2: return .translatingSide2
-        case .translatingSide2: return .showingTranscriptSide2
-        case .showingTranscriptSide2: return hasMoreExchanges ? .recordingSide1 : .ending
+        case .recordingSide2: return .processingSide2
+        case .processingSide2: return .showingTranscriptSide2
+        case .showingTranscriptSide2: return .recordingSide1
+        case .failedSide1: return .recordingSide2
+        case .failedSide2: return .recordingSide1
         case .ending: return .idle
+        }
+    }
+
+    /// The RETRY path from a failed state: record the same side again. `nil` elsewhere.
+    var retry: ConversationState? {
+        switch self {
+        case .failedSide1: return .recordingSide1
+        case .failedSide2: return .recordingSide2
+        default: return nil
+        }
+    }
+
+    /// The failure transition from a processing state. `nil` elsewhere.
+    var failed: ConversationState? {
+        switch self {
+        case .processingSide1: return .failedSide1
+        case .processingSide2: return .failedSide2
+        default: return nil
         }
     }
 
@@ -109,16 +149,17 @@ enum ConversationState: String, CaseIterable, Identifiable {
     /// How long the state lasts (after any countdown) before advancing on its own.
     /// `nil` means the state waits for user input.
     ///
-    /// For v0 these are fixed mock durations.
-    /// TODO(speech): `recordingSide1` / `recordingSide2` should end on end-of-speech detection instead of a timer.
-    /// TODO(translation): `translatingSide1` / `translatingSide2` should end when the translation request returns.
+    /// TODO(speech): recording normally ends on DONE; the 60 s value is only a safety cap. Consider
+    /// silence detection so side 2 rarely has to find the button.
+    /// TODO(translation): processing should end when the network round trip returns; 1.5 s is a mock.
     var autoAdvanceDelay: Duration? {
         switch self {
         case .idle: return nil
         case .intro: return .milliseconds(600)
-        case .recordingSide1, .recordingSide2: return .seconds(3)
-        case .translatingSide1, .translatingSide2: return .milliseconds(1500)
-        case .showingTranscriptSide1, .showingTranscriptSide2: return .seconds(3)
+        case .recordingSide1, .recordingSide2: return .seconds(60)
+        case .processingSide1, .processingSide2: return .milliseconds(1500)
+        case .showingTranscriptSide1, .showingTranscriptSide2: return .seconds(5)
+        case .failedSide1, .failedSide2: return nil
         case .ending: return .milliseconds(3500)
         }
     }
@@ -128,14 +169,26 @@ enum ConversationState: String, CaseIterable, Identifiable {
     /// The side whose turn it is, if any.
     var activeSide: Side? {
         switch self {
-        case .recordingSide1, .translatingSide1, .showingTranscriptSide1: return .side1
-        case .recordingSide2, .translatingSide2, .showingTranscriptSide2: return .side2
+        case .recordingSide1, .processingSide1, .showingTranscriptSide1, .failedSide1: return .side1
+        case .recordingSide2, .processingSide2, .showingTranscriptSide2, .failedSide2: return .side2
         case .idle, .intro, .ending: return nil
         }
     }
 
     var isRecording: Bool {
         self == .recordingSide1 || self == .recordingSide2
+    }
+
+    var isProcessing: Bool {
+        self == .processingSide1 || self == .processingSide2
+    }
+
+    var isShowingTranscript: Bool {
+        self == .showingTranscriptSide1 || self == .showingTranscriptSide2
+    }
+
+    var isFailed: Bool {
+        self == .failedSide1 || self == .failedSide2
     }
 
     var isConversationRunning: Bool {
@@ -152,19 +205,21 @@ enum ConversationState: String, CaseIterable, Identifiable {
             return .greeting
         case .recordingSide1:
             return side == .side1 ? .recording : .listening
-        case .translatingSide1:
+        case .processingSide1:
             return side == .side1 ? .translating : .wait
-        case .showingTranscriptSide1:
+        case .showingTranscriptSide1, .showingTranscriptSide2:
             return .transcript
         case .recordingSide2:
             if side == .side2 {
                 return isCountingDown ? .countdown : .recording
             }
-            return .wait
-        case .translatingSide2:
+            return .listening
+        case .processingSide2:
             return side == .side2 ? .translating : .wait
-        case .showingTranscriptSide2:
-            return .transcript
+        case .failedSide1:
+            return side == .side1 ? .error : .errorOther
+        case .failedSide2:
+            return side == .side2 ? .error : .errorOther
         case .ending:
             return .ending
         }
@@ -176,11 +231,13 @@ enum ConversationState: String, CaseIterable, Identifiable {
         case .idle: return "idle"
         case .intro: return "intro"
         case .recordingSide1: return "rec S1"
-        case .translatingSide1: return "xlat S1"
+        case .processingSide1: return "proc S1"
         case .showingTranscriptSide1: return "show S1"
         case .recordingSide2: return "rec S2"
-        case .translatingSide2: return "xlat S2"
+        case .processingSide2: return "proc S2"
         case .showingTranscriptSide2: return "show S2"
+        case .failedSide1: return "fail S1"
+        case .failedSide2: return "fail S2"
         case .ending: return "ending"
         }
     }

@@ -52,29 +52,15 @@ struct ConversationView: View {
     private var splitFaces: some View {
         ZStack {
             VStack(spacing: 0) {
-                FaceView(
-                    side: .side2,
-                    phase: model.phase(for: .side2),
-                    isActive: model.state.activeSide == .side2,
-                    countdown: model.countdown,
-                    line: model.currentLine,
-                    namespace: namespace
-                )
-                .rotationEffect(.degrees(180))
+                face(.side2)
+                    .rotationEffect(.degrees(180))
 
                 Rectangle()
                     .fill(Theme.hairline)
                     .frame(height: 1)
 
-                FaceView(
-                    side: .side1,
-                    phase: model.phase(for: .side1),
-                    isActive: model.state.activeSide == .side1,
-                    countdown: model.countdown,
-                    line: model.currentLine,
-                    namespace: namespace
-                )
-                .overlay(alignment: .bottom) {
+                face(.side1)
+                    .overlay(alignment: .bottom) {
                     controls
                         .padding(.horizontal, Theme.facePadding * 0.6)
                         .padding(.bottom, Theme.facePadding * 0.8)
@@ -90,11 +76,29 @@ struct ConversationView: View {
         .animation(.easeInOut(duration: 0.3), value: model.state == .ending)
     }
 
+    private func face(_ side: Side) -> some View {
+        FaceView(
+            side: side,
+            phase: model.phase(for: side),
+            isActive: model.state.activeSide == side,
+            countdown: model.countdown,
+            line: model.currentLine,
+            pinnedLine: model.pinnedLine,
+            onDone: { model.done() },
+            onRetry: { model.retry() },
+            onSkip: { model.skip() },
+            namespace: namespace
+        )
+    }
+
     // MARK: Controls (side 1 only)
 
     private var controls: some View {
         HStack(spacing: 12) {
             debugAdvanceButton
+            if model.state.isProcessing {
+                debugFailButton
+            }
             Spacer()
             primaryButton
         }
@@ -108,9 +112,8 @@ struct ConversationView: View {
                 model.end()
             }
         } label: {
-            Text(model.state == .idle ? "START" : "END")
-                .font(Theme.label(15))
-                .tracking(2)
+            Text(model.state == .idle ? "Start" : "End")
+                .font(Theme.label(16))
                 .padding(.horizontal, 22)
                 .padding(.vertical, 12)
                 .background(Capsule().fill(model.state == .idle ? Theme.green : Theme.red))
@@ -137,6 +140,24 @@ struct ConversationView: View {
             .foregroundStyle(Theme.inkMuted)
         }
         .accessibilityLabel("Debug: advance state")
+    }
+
+    /// Debug: pretend the current processing step failed, to exercise the error state.
+    private var debugFailButton: some View {
+        Button {
+            model.failCurrentTurn()
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "exclamationmark.triangle")
+                Text("fail").monospaced()
+            }
+            .font(.system(size: 12, weight: .semibold))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background(Capsule().stroke(Theme.red.opacity(0.4), lineWidth: 1))
+            .foregroundStyle(Theme.red)
+        }
+        .accessibilityLabel("Debug: fail current turn")
     }
 
     // MARK: Orientation
@@ -183,8 +204,8 @@ struct ConversationView: View {
     ConversationView(model: .preview(.recordingSide1))
 }
 
-#Preview("Translating side 1 (WAIT on side 2)") {
-    ConversationView(model: .preview(.translatingSide1))
+#Preview("Processing side 1 (one moment on side 2)") {
+    ConversationView(model: .preview(.processingSide1))
 }
 
 #Preview("Transcript side 1") {
@@ -195,8 +216,16 @@ struct ConversationView: View {
     ConversationView(model: .preview(.recordingSide2, countdown: 2))
 }
 
+#Preview("Recording side 2 (Done on side 2)") {
+    ConversationView(model: .preview(.recordingSide2))
+}
+
 #Preview("Transcript side 2") {
     ConversationView(model: .preview(.showingTranscriptSide2))
+}
+
+#Preview("Failed side 2 (Retry / Skip on side 2)") {
+    ConversationView(model: .preview(.failedSide2))
 }
 
 #Preview("Ending") {

@@ -1,8 +1,9 @@
 import Foundation
 import Observation
 
-/// One mock round trip: side 1 speaks, then side 2 answers.
+/// One mock round trip: side 1 speaks, then side 2 answers. The script cycles until END is tapped.
 ///
+/// Side-2 text is standard written Chinese with Hong Kong usage (書面語), Traditional characters.
 /// TODO(speech): replace with live recognition results.
 /// TODO(translation): replace with the translation service response.
 struct MockExchange {
@@ -14,31 +15,31 @@ struct MockExchange {
             side1: TranscriptLine(
                 speaker: .side1,
                 english: "Hi! Could we get a table for two, please?",
-                other: "你好！請問可以要一張兩位的檯嗎？"
+                other: "你好！請問可以安排一張兩人桌嗎？"
             ),
             side2: TranscriptLine(
                 speaker: .side2,
                 english: "Of course. Would you like to sit by the window?",
-                other: "當然可以。想坐窗邊嗎？"
+                other: "當然可以。請問想坐窗邊嗎？"
             )
         ),
         MockExchange(
             side1: TranscriptLine(
                 speaker: .side1,
                 english: "Yes, by the window would be lovely. Thank you.",
-                other: "好呀，窗邊就最好。多謝。"
+                other: "好的，窗邊最好，謝謝。"
             ),
             side2: TranscriptLine(
                 speaker: .side2,
                 english: "This way, please. The menu is on the table.",
-                other: "請跟我嚟。菜單喺檯上面。"
+                other: "請跟我來，菜單在桌上。"
             )
         ),
     ]
 }
 
 /// Owns the conversation state and advances it. All transition logic lives here (and in
-/// `ConversationState.next(hasMoreExchanges:)`); views only render and send intents.
+/// `ConversationState.next` / `.retry` / `.failed`); views only render and send intents.
 @MainActor
 @Observable
 final class ConversationViewModel {
@@ -49,11 +50,11 @@ final class ConversationViewModel {
     /// Current "3, 2, 1" value while a state's entry countdown is running; `nil` otherwise.
     private(set) var countdown: Int?
 
-    /// The line being shown during `showingTranscriptSide1` / `showingTranscriptSide2`.
+    /// The line being shown large during `showingTranscriptSide1` / `showingTranscriptSide2`.
     private(set) var currentLine: TranscriptLine?
 
     /// Everything said so far in this conversation.
-    /// TODO(persistence): store finished conversations for the history screen.
+    /// TODO(persistence): store finished conversations for the summary and history screens.
     private(set) var history: [TranscriptLine] = []
 
     /// When `false`, states never advance on their own; use `advance()` (debug button).
@@ -91,8 +92,11 @@ final class ConversationViewModel {
         state.phase(for: side, isCountingDown: isCountingDown)
     }
 
-    private var hasMoreExchanges: Bool {
-        exchangeIndex + 1 < script.count
+    /// The most recent line, kept visible in a strip while the next turn happens.
+    /// `nil` during the transcript hero moment (the line is shown large instead) and outside a conversation.
+    var pinnedLine: TranscriptLine? {
+        guard state.isConversationRunning, !state.isShowingTranscript else { return nil }
+        return history.last
     }
 
     private var currentExchange: MockExchange? {
@@ -107,6 +111,24 @@ final class ConversationViewModel {
         advance()
     }
 
+    /// This side has finished speaking. Only meaningful while recording.
+    func done() {
+        guard state.isRecording else { return }
+        advance()
+    }
+
+    /// Record the failed side again.
+    func retry() {
+        guard let target = state.retry else { return }
+        enter(target)
+    }
+
+    /// Give up on the failed message and pass the turn.
+    func skip() {
+        guard state.isFailed else { return }
+        advance()
+    }
+
     /// End the conversation right now, from any running state.
     func end() {
         guard state.isConversationRunning else { return }
@@ -115,11 +137,18 @@ final class ConversationViewModel {
 
     /// Move to the next state immediately, cancelling any running timer. Used by the debug button.
     func advance() {
-        let next = state.next(hasMoreExchanges: hasMoreExchanges)
-        if state == .showingTranscriptSide2, next == .recordingSide1 {
-            exchangeIndex += 1
+        let next = state.next
+        if state == .showingTranscriptSide2, next == .recordingSide1, !script.isEmpty {
+            exchangeIndex = (exchangeIndex + 1) % script.count
         }
         enter(next)
+    }
+
+    /// Debug: pretend the current processing step failed.
+    /// TODO(translation): call this from the real pipeline on network / empty-transcript errors.
+    func failCurrentTurn() {
+        guard let target = state.failed else { return }
+        enter(target)
     }
 
     /// Drop everything and go back to `idle`.
@@ -154,24 +183,33 @@ final class ConversationViewModel {
             currentLine = nil
             history = []
         case .recordingSide1, .recordingSide2:
-            // TODO(speech): start the recognizer for this side here.
+            // TODO(speech): start the recorder for this side here; stop it in `done()`.
             currentLine = nil
-        case .translatingSide1, .translatingSide2:
-            // TODO(translation): send the recognized text off for translation here.
+        case .processingSide1, .processingSide2:
+            // TODO(translation): upload the recording, transcribe, translate; then `advance()` or `failCurrentTurn()`.
             break
         case .showingTranscriptSide1:
             if let line = currentExchange?.side1 {
-                currentLine = line
-                history.append(line)
+                record(line)
             }
         case .showingTranscriptSide2:
             if let line = currentExchange?.side2 {
-                currentLine = line
-                history.append(line)
+                record(line)
             }
+        case .failedSide1, .failedSide2:
+            currentLine = nil
         case .ending:
+            // TODO(summary): kick off the summary request over `history` here.
             currentLine = nil
         }
+    }
+
+    /// Show `line` large and add it to the history. The script cycles, so each utterance gets a fresh id
+    /// rather than reusing the static sample's; history entries must stay unique.
+    private func record(_ line: TranscriptLine) {
+        let utterance = TranscriptLine(speaker: line.speaker, english: line.english, other: line.other)
+        currentLine = utterance
+        history.append(utterance)
     }
 
     private func playCue(entering newState: ConversationState) {
@@ -218,7 +256,7 @@ final class ConversationViewModel {
 
 #if DEBUG
 extension ConversationViewModel {
-    /// A frozen view model parked in `state`, for previews.
+    /// A frozen view model parked in `state`, for previews. Seeds one line of history so the pinned strip shows.
     static func preview(_ state: ConversationState, countdown: Int? = nil) -> ConversationViewModel {
         let model = ConversationViewModel(
             sounds: SoundPlayer(bundle: .main),
@@ -227,6 +265,9 @@ extension ConversationViewModel {
         )
         model.stateTask?.cancel()
         model.countdown = countdown
+        if model.history.isEmpty, state.isConversationRunning, state != .intro {
+            model.history = [MockExchange.sample[0].side1]
+        }
         return model
     }
 }
