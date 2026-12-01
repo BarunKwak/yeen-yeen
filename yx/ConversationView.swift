@@ -15,9 +15,11 @@ struct ConversationView: View {
     private let orientationChanges = NotificationCenter.default
         .publisher(for: UIDevice.orientationDidChangeNotification)
 
+    // `ConversationViewModel` is main-actor isolated, and default-argument expressions are evaluated in
+    // a nonisolated context under Swift 5 language mode, so the default is built inside the body instead.
     @MainActor
-    init(model: ConversationViewModel = ConversationViewModel()) {
-        _model = State(initialValue: model)
+    init(model: ConversationViewModel? = nil) {
+        _model = State(initialValue: model ?? ConversationViewModel())
     }
 
     var body: some View {
