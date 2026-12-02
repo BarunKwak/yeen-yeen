@@ -38,6 +38,23 @@ struct MockExchange {
     ]
 }
 
+/// How long the current state will last on its own, so views can draw an ambient progress ring
+/// without the model ticking. Views compute progress from `start` and the wall clock.
+struct PhaseTimer: Equatable {
+    let start: Date
+    /// Total length in seconds, already scaled by the model's `timeScale`.
+    let duration: TimeInterval
+
+    func progress(at now: Date) -> Double {
+        guard duration > 0 else { return 1 }
+        return min(1, max(0, now.timeIntervalSince(start) / duration))
+    }
+
+    func secondsRemaining(at now: Date) -> Int {
+        max(0, Int((duration - now.timeIntervalSince(start)).rounded(.up)))
+    }
+}
+
 /// Owns the conversation state and advances it. All transition logic lives here (and in
 /// `ConversationState.next` / `.retry` / `.failed`); views only render and send intents.
 @MainActor
@@ -49,6 +66,9 @@ final class ConversationViewModel {
 
     /// Current "3, 2, 1" value while a state's entry countdown is running; `nil` otherwise.
     private(set) var countdown: Int?
+
+    /// Countdown plus auto-advance length of the current state; `nil` when the state waits for input.
+    private(set) var phaseTimer: PhaseTimer?
 
     /// The line being shown large during `showingTranscriptSide1` / `showingTranscriptSide2`.
     private(set) var currentLine: TranscriptLine?
@@ -92,13 +112,6 @@ final class ConversationViewModel {
         state.phase(for: side, isCountingDown: isCountingDown)
     }
 
-    /// The most recent line, kept visible in a strip while the next turn happens.
-    /// `nil` during the transcript hero moment (the line is shown large instead) and outside a conversation.
-    var pinnedLine: TranscriptLine? {
-        guard state.isConversationRunning, !state.isShowingTranscript else { return nil }
-        return history.last
-    }
-
     private var currentExchange: MockExchange? {
         script.indices.contains(exchangeIndex) ? script[exchangeIndex] : nil
     }
@@ -126,6 +139,12 @@ final class ConversationViewModel {
     /// Give up on the failed message and pass the turn.
     func skip() {
         guard state.isFailed else { return }
+        advance()
+    }
+
+    /// Side 1 doesn't want to wait out the translated-text hero.
+    func skipTranscript() {
+        guard state.isShowingTranscript else { return }
         advance()
     }
 
@@ -164,6 +183,7 @@ final class ConversationViewModel {
         countdown = nil
 
         state = newState
+        phaseTimer = Self.phaseTimer(for: newState, timeScale: timeScale)
         apply(entering: newState)
         playCue(entering: newState)
 
@@ -249,6 +269,19 @@ final class ConversationViewModel {
 
     private func sleep(_ duration: Duration) async throws {
         try await Task.sleep(for: duration * timeScale)
+    }
+
+    /// Nominal length of `state`; independent of `autoAdvances` so previews still draw a ring.
+    private static func phaseTimer(for state: ConversationState, timeScale: Double) -> PhaseTimer? {
+        guard let delay = state.autoAdvanceDelay else { return nil }
+        let total = (Double(state.countdownSeconds) + delay.seconds) * timeScale
+        return PhaseTimer(start: .now, duration: total)
+    }
+}
+
+private extension Duration {
+    var seconds: Double {
+        Double(components.seconds) + Double(components.attoseconds) / 1e18
     }
 }
 

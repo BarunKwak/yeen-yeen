@@ -41,16 +41,6 @@ enum FacePhase: Hashable {
     case errorOther
     /// Conversation is wrapping up.
     case ending
-
-    /// Whether the pinned previous line should be shown above this phase's content.
-    var showsPinnedLine: Bool {
-        switch self {
-        case .countdown, .recording, .listening, .translating, .wait, .error, .errorOther:
-            return true
-        case .idle, .greeting, .transcript, .ending:
-            return false
-        }
-    }
 }
 
 /// One utterance in the conversation, in both languages.
