@@ -1,129 +1,98 @@
 import SwiftUI
 
-/// The one control that lives on the seam between the two faces, styled like a small Hong Kong neon sign.
+/// The one control that lives on the seam between the two faces.
 ///
 /// It changes job with the conversation:
 /// - `idle`: a pile of five mahjong tiles spelling S·T·A·R·T (`StartTiles`).
-/// - running: a wordless neon ring that drains over the current phase, readable from both seats.
-///   While a translated line is on screen, side 1 also sees the seconds left inside the ring.
-/// - tapped while running: **End chat?** with Cancel / End Chat, so one stray tap can't end things.
+/// - running: a single die (`SeamDie`). It counts the short waits, 3-2-1 before someone speaks and
+///   5-4-3-2-1 while a translated line is up, and sits on a blank face while someone is talking.
+///   It rolls once when a turn goes off for translation.
+/// - tapped while running: the die rolls and lands on a single red pip, **Tap again to end**.
+///   A second tap within 4 s ends the chat; otherwise it rolls back to where it was.
 ///
-/// Every morph is 250 ms; only the optional breathing glow (`Theme.neonPulse`) is slower.
+/// Every move is under 300 ms.
 struct SeamButton: View {
     let state: ConversationState
+    let countdown: Int?
     let timer: PhaseTimer?
     let onBegin: () -> Void
     let onEnd: () -> Void
 
     @State private var confirming = false
+    @State private var tumble = 0
     @State private var revertTask: Task<Void, Never>?
-    @Namespace private var housing
 
-    private enum Mode: Equatable { case begin, ring, confirm }
+    private enum Mode: Equatable { case begin, die }
 
     private var mode: Mode {
-        if state == .idle { return .begin }
-        return confirming ? .confirm : .ring
+        state == .idle ? .begin : .die
     }
 
-    private let ringSize: CGFloat = 56
-    private let tube: CGFloat = 3
+    private let dieSize: CGFloat = 56
 
     var body: some View {
-        Pulsing { glow in
+        Group {
             switch mode {
             case .begin:
                 StartTiles(action: onBegin)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            case .ring:
-                ring(glow: glow)
-            case .confirm:
-                confirmCapsule(glow: glow)
+            case .die:
+                die
+                    .transition(.opacity)
             }
         }
         .animation(.easeInOut(duration: 0.25), value: mode)
         .onChange(of: state) { _, newState in
             if !newState.isConversationRunning { setConfirming(false) }
+            if newState.isProcessing { tumble += 1 }
         }
     }
 
-    // MARK: Modes
+    // MARK: Die
 
-    private func ring(glow: Double) -> some View {
+    private var die: some View {
         Button {
-            setConfirming(true)
-        } label: {
-            TimelineView(.animation(paused: timer == nil)) { context in
-                let remaining = timer.map { 1 - $0.progress(at: context.date) } ?? 1
-                ZStack {
-                    Circle()
-                        .stroke(Theme.neonOff, lineWidth: tube)
-                    Circle()
-                        .trim(from: 0, to: remaining)
-                        .stroke(Theme.neon, style: StrokeStyle(lineWidth: tube, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                        .neonGlow(intensity: glow)
-                    if state.isShowingTranscript, let timer {
-                        Text("\(timer.secondsRemaining(at: context.date))")
-                            .font(Theme.label(16))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.neon)
-                            .neonGlow(intensity: glow * 0.6)
-                            .transition(.opacity)
-                    }
-                }
-                .padding(tube)
+            if confirming {
+                setConfirming(false)
+                onEnd()
+            } else {
+                tumble += 1
+                setConfirming(true)
             }
-            .frame(width: ringSize, height: ringSize)
-            .background(neonHousing(Circle(), glow: glow, bordered: false))
+        } label: {
+            TimelineView(.animation(minimumInterval: 0.2, paused: !state.isShowingTranscript)) { context in
+                SeamDie(face: face(at: context.date), tumble: tumble, size: dieSize)
+            }
+            .padding(4)
+            .contentShape(Rectangle())
             .opacity(state.isFailed ? 0.55 : 1)
         }
         .buttonStyle(.plain)
         .disabled(!state.isConversationRunning)
-        .accessibilityLabel("End chat")
-        .accessibilityHint("Shows how long this step lasts. Tap to end the conversation.")
-        .transition(.opacity)
-    }
-
-    private func confirmCapsule(glow: Double) -> some View {
-        HStack(spacing: 0) {
-            Text("End chat?")
-                .font(Theme.label(15))
-                .foregroundStyle(Theme.cream.opacity(0.75))
-                .padding(.leading, 18)
-                .padding(.trailing, 12)
-            Button("Cancel") { setConfirming(false) }
-                .font(Theme.label(15))
-                .foregroundStyle(Theme.cream.opacity(0.75))
-                .padding(.horizontal, 12)
-                .padding(.vertical, 14)
-            Button("End Chat") {
-                setConfirming(false)
-                onEnd()
+        .overlay(alignment: .top) {
+            if confirming {
+                Text("Tap again to end")
+                    .font(Theme.label(13))
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize()
+                    .offset(y: dieSize + 14)
+                    .transition(.opacity)
             }
-            .font(Theme.label(15))
-            .tracking(0.5)
-            .foregroundStyle(Theme.neon)
-            .neonGlow(intensity: glow)
-            .padding(.leading, 12)
-            .padding(.trailing, 20)
-            .padding(.vertical, 14)
         }
-        .buttonStyle(.plain)
-        .background(neonHousing(Capsule(), glow: glow))
-        .transition(.opacity)
+        .animation(.easeInOut(duration: 0.2), value: confirming)
+        .accessibilityLabel(confirming ? "Tap again to end chat" : "End chat")
+        .accessibilityHint(confirming ? "" : "Shows the seconds left in short waits. Tap to roll, then tap again to end the conversation.")
     }
 
-    // MARK: Pieces
-
-    /// Dark housing with a glowing neon tube around its edge. Shared across modes so the shape morphs.
-    /// The ring mode draws its own tube (the progress arc), so it skips the border.
-    private func neonHousing<S: InsettableShape>(_ shape: S, glow: Double, bordered: Bool = true) -> some View {
-        shape
-            .fill(Theme.neonHousing)
-            .overlay(shape.strokeBorder(Theme.neon, lineWidth: bordered ? 2 : 0).neonGlow(intensity: bordered ? glow : 0))
-            .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
-            .matchedGeometryEffect(id: "housing", in: housing)
+    /// Which face the die shows right now.
+    private func face(at date: Date) -> SeamDie.Face {
+        if confirming { return .end }
+        if let countdown, countdown > 0 { return .pips(countdown) }
+        if state.isShowingTranscript, let timer {
+            let seconds = timer.secondsRemaining(at: date)
+            return seconds > 0 ? .pips(min(seconds, 6)) : .blank
+        }
+        return .blank
     }
 
     private func setConfirming(_ value: Bool) {
@@ -139,34 +108,18 @@ struct SeamButton: View {
     }
 }
 
-/// Supplies a glow intensity that breathes slowly when `Theme.neonPulse` is on, or a constant 1.
-private struct Pulsing<Content: View>: View {
-    @ViewBuilder let content: (Double) -> Content
-
-    var body: some View {
-        if Theme.neonPulse {
-            PhaseAnimator([1.0, 0.55]) { intensity in
-                content(intensity)
-            } animation: { _ in
-                .easeInOut(duration: Theme.neonPulseDuration)
-            }
-        } else {
-            content(1)
-        }
-    }
-}
-
 // MARK: - Previews
 
 #Preview("Start tiles") {
-    SeamButton(state: .idle, timer: nil, onBegin: {}, onEnd: {})
+    SeamButton(state: .idle, countdown: nil, timer: nil, onBegin: {}, onEnd: {})
         .padding(40)
         .background(Theme.cream)
 }
 
-#Preview("Ring, transcript") {
+#Preview("Die, transcript 5…1") {
     SeamButton(
         state: .showingTranscriptSide1,
+        countdown: nil,
         timer: PhaseTimer(start: .now, duration: 5),
         onBegin: {},
         onEnd: {}
@@ -175,8 +128,14 @@ private struct Pulsing<Content: View>: View {
     .background(Theme.green)
 }
 
-#Preview("Ring, failed") {
-    SeamButton(state: .failedSide2, timer: nil, onBegin: {}, onEnd: {})
+#Preview("Die, countdown 3") {
+    SeamButton(state: .recordingSide2, countdown: 3, timer: nil, onBegin: {}, onEnd: {})
+        .padding(40)
+        .background(Theme.cream)
+}
+
+#Preview("Die, failed") {
+    SeamButton(state: .failedSide2, countdown: nil, timer: nil, onBegin: {}, onEnd: {})
         .padding(40)
         .background(Theme.cream)
 }

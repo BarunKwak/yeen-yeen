@@ -21,14 +21,15 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   **End Chat**.
 - `ConversationViewModel` owns the state, runs the timers, and exposes the intents `start()`,
   `done()`, `retry()`, `skip()`, `skipTranscript()`, `end()`, plus `advance()` and `failCurrentTurn()`
-  for the debug buttons. `phaseTimer` is the current state's nominal length; the seam ring reads it
+  for the debug buttons. `phaseTimer` is the current state's nominal length; the seam die reads it
   against the wall clock. `history` is collected for the coming summary screen but not rendered: only
   the current utterance is ever on screen. Views never decide what comes next.
 - `SeamButton` sits on the hairline, half on each face. When idle it is a pile of five vector
-  mahjong tiles spelling S·T·A·R·T (`MahjongTile.swift`); while a conversation runs it is a small
-  neon ring that drains over the current phase (side 1 also sees the seconds left while a translated
-  line is up); after a tap it becomes **End chat?** with Cancel / End Chat, so a stray touch can't
-  end the conversation.
+  mahjong tiles spelling S·T·A·R·T (`MahjongTile.swift`); while a conversation runs it is one flat
+  die (`SeamDie.swift`), split at the seam so it reads on both backgrounds. The die counts the short
+  waits in pips (3-2-1 before someone speaks, 5-4-3-2-1 while a translated line is up), sits blank
+  while someone talks, and rolls once when a turn goes off for translation. Tapping it rolls it onto a
+  single red pip, **Tap again to end**; a second tap within 4 s ends the chat, otherwise it rolls back.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (mock 1.5 s)
   → the line is shown large for 5 s → the other side's turn. If processing fails, that side sees an
   error with **Retry** (record again) or **Skip** (pass the turn).
@@ -45,8 +46,8 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 
 Tap the **S·T·A·R·T** tiles on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
 side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
-2, 1" → speaks and taps **完成** → translated line → back to side 1, until the ring is tapped and
-**End Chat** confirmed → mahjong tile fall → idle. Leave a recording alone and it ends itself after
+2, 1" → speaks and taps **完成** → translated line → back to side 1, until the die is tapped twice
+(roll, then **Tap again to end**) → mahjong tile fall → idle. Leave a recording alone and it ends itself after
 60 s. The mock script cycles, so the loop can run as long as you like.
 
 Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,

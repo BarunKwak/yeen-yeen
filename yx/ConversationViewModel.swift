@@ -38,7 +38,7 @@ struct MockExchange {
     ]
 }
 
-/// How long the current state will last on its own, so views can draw an ambient progress ring
+/// How long the current state will last on its own, so views can draw an ambient countdown (the seam die)
 /// without the model ticking. Views compute progress from `start` and the wall clock.
 struct PhaseTimer: Equatable {
     let start: Date
@@ -271,7 +271,7 @@ final class ConversationViewModel {
         try await Task.sleep(for: duration * timeScale)
     }
 
-    /// Nominal length of `state`; independent of `autoAdvances` so previews still draw a ring.
+    /// Nominal length of `state`; independent of `autoAdvances` so previews still show a count.
     private static func phaseTimer(for state: ConversationState, timeScale: Double) -> PhaseTimer? {
         guard let delay = state.autoAdvanceDelay else { return nil }
         let total = (Double(state.countdownSeconds) + delay.seconds) * timeScale
