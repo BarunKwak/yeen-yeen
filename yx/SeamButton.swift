@@ -89,7 +89,7 @@ struct SeamButton: View {
                 .padding(tube)
             }
             .frame(width: ringSize, height: ringSize)
-            .background(neonHousing(Circle(), glow: glow))
+            .background(neonHousing(Circle(), glow: glow, bordered: false))
             .opacity(state.isFailed ? 0.55 : 1)
         }
         .buttonStyle(.plain)
@@ -131,10 +131,11 @@ struct SeamButton: View {
     // MARK: Pieces
 
     /// Dark housing with a glowing neon tube around its edge. Shared across modes so the shape morphs.
-    private func neonHousing<S: InsettableShape>(_ shape: S, glow: Double) -> some View {
+    /// The ring mode draws its own tube (the progress arc), so it skips the border.
+    private func neonHousing<S: InsettableShape>(_ shape: S, glow: Double, bordered: Bool = true) -> some View {
         shape
             .fill(Theme.neonHousing)
-            .overlay(shape.strokeBorder(Theme.neon, lineWidth: 2).neonGlow(intensity: glow))
+            .overlay(shape.strokeBorder(Theme.neon, lineWidth: bordered ? 2 : 0).neonGlow(intensity: bordered ? glow : 0))
             .shadow(color: .black.opacity(0.25), radius: 8, y: 4)
             .matchedGeometryEffect(id: "housing", in: housing)
     }
