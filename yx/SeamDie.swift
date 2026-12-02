@@ -1,10 +1,9 @@
 import SwiftUI
 
-/// A flat die that sits on the hairline, half on each face.
+/// A flat white die with red pips that sits on the hairline, half on each face.
 ///
-/// It is split at the seam so it reads on both backgrounds: a light body with dark pips on the green
-/// half, a dark body with light pips on the cream half. Pip patterns for 1–6 are symmetric under a
-/// half turn, so the same face reads correctly from both seats.
+/// Pip patterns for 1–6 are symmetric under a half turn, so the same face reads correctly from both
+/// seats. A hairline edge keeps the white body visible on cream.
 ///
 /// Changing `face` turns the pips a quarter turn (200 ms); bumping `tumble` rolls the whole die
 /// (half turn with a lift, 280 ms). Nothing here is longer than 300 ms.
@@ -12,7 +11,7 @@ struct SeamDie: View {
     enum Face: Hashable {
         case blank
         case pips(Int)
-        /// Single red pip: "tap again to end".
+        /// One big red pip, like the ace on a Chinese die: "tap again to end".
         case end
     }
 
@@ -25,25 +24,17 @@ struct SeamDie: View {
 
     var body: some View {
         ZStack {
-            half(fill: Theme.tileFace, pip: Theme.ink)
-                .mask(alignment: .top) { Rectangle().frame(height: size / 2) }
-            half(fill: Theme.ink, pip: Theme.tileFace)
-                .mask(alignment: .bottom) { Rectangle().frame(height: size / 2) }
-        }
-        .frame(width: size, height: size)
-        .onChange(of: face) { _, _ in
-            quarterTurns += 1
-        }
-    }
-
-    private func half(fill: Color, pip: Color) -> some View {
-        ZStack {
             RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                .fill(fill)
-            pips(pip)
+                .fill(Theme.dieFace)
+                .overlay(
+                    RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
+                        .strokeBorder(Theme.dieEdge, lineWidth: 1)
+                )
+            pips
                 .rotationEffect(.degrees(Double(quarterTurns) * 90))
                 .animation(.easeOut(duration: 0.2), value: quarterTurns)
         }
+        .frame(width: size, height: size)
         .rotationEffect(.degrees(Double(tumble) * 180))
         .phaseAnimator([false, true], trigger: tumble) { view, lifted in
             view.scaleEffect(lifted ? 1.12 : 1)
@@ -51,17 +42,19 @@ struct SeamDie: View {
             .easeInOut(duration: 0.14)
         }
         .animation(.easeInOut(duration: 0.28), value: tumble)
+        .onChange(of: face) { _, _ in
+            quarterTurns += 1
+        }
     }
 
-    private func pips(_ color: Color) -> some View {
-        let dot = size * 0.17
+    private var pips: some View {
+        let dot = size * (face == .end ? 0.34 : 0.17)
         let step = size * 0.24
         let points = Self.layout(for: face)
-        let pipColor = face == .end ? Theme.red : color
         return ZStack {
             ForEach(points.indices, id: \.self) { index in
                 Circle()
-                    .fill(pipColor)
+                    .fill(Theme.red)
                     .frame(width: dot, height: dot)
                     .offset(x: points[index].x * step, y: points[index].y * step)
             }

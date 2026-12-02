@@ -21,9 +21,14 @@ struct Theme {
     /// Hairline between the two faces.
     static let hairline = Color(hex: 0x1F1F1B, opacity: 0.12)
 
-    // MARK: Mahjong tile (Start tiles; later the transcript cards) and the seam die
+    // MARK: Seam die
 
-    // The die reuses `tileFace` / `ink` for its two halves and `red` for the end pip.
+    /// Plain white body; pips are `red`.
+    static let dieFace = Color.white
+    /// Hairline edge so the white body still reads on cream.
+    static let dieEdge = Color(hex: 0x1F1F1B, opacity: 0.12)
+
+    // MARK: Mahjong tile (Start tiles; later the transcript cards)
 
     /// Ivory face, slightly warmer towards the bottom, with a darker side for depth.
     static let tileFace = Color(hex: 0xFBF7EE)

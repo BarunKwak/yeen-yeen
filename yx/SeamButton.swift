@@ -7,7 +7,7 @@ import SwiftUI
 /// - running: a single die (`SeamDie`). It counts the short waits, 3-2-1 before someone speaks and
 ///   5-4-3-2-1 while a translated line is up, and sits on a blank face while someone is talking.
 ///   It rolls once when a turn goes off for translation.
-/// - tapped while running: the die rolls and lands on a single red pip, **Tap again to end**.
+/// - tapped while running: the die rolls and lands on one big red pip, **Tap again to end**.
 ///   A second tap within 4 s ends the chat; otherwise it rolls back to where it was.
 ///
 /// Every move is under 300 ms.
