@@ -9,7 +9,7 @@ import SwiftUI
 /// Changing `face` turns the pips a quarter turn (200 ms); bumping `tumble` rolls the whole die
 /// (half turn with a lift, 280 ms). Nothing here is longer than 300 ms.
 struct SeamDie: View {
-    enum Face: Equatable {
+    enum Face: Hashable {
         case blank
         case pips(Int)
         /// Single red pip: "tap again to end".
@@ -25,9 +25,9 @@ struct SeamDie: View {
 
     var body: some View {
         ZStack {
-            half(body: Theme.tileFace, pip: Theme.ink)
+            half(fill: Theme.tileFace, pip: Theme.ink)
                 .mask(alignment: .top) { Rectangle().frame(height: size / 2) }
-            half(body: Theme.ink, pip: Theme.tileFace)
+            half(fill: Theme.ink, pip: Theme.tileFace)
                 .mask(alignment: .bottom) { Rectangle().frame(height: size / 2) }
         }
         .frame(width: size, height: size)
@@ -36,10 +36,10 @@ struct SeamDie: View {
         }
     }
 
-    private func half(body: Color, pip: Color) -> some View {
+    private func half(fill: Color, pip: Color) -> some View {
         ZStack {
             RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
-                .fill(body)
+                .fill(fill)
             pips(pip)
                 .rotationEffect(.degrees(Double(quarterTurns) * 90))
                 .animation(.easeOut(duration: 0.2), value: quarterTurns)
@@ -55,13 +55,15 @@ struct SeamDie: View {
 
     private func pips(_ color: Color) -> some View {
         let dot = size * 0.17
-        let offset = size * 0.24
+        let step = size * 0.24
+        let points = Self.layout(for: face)
+        let pipColor = face == .end ? Theme.red : color
         return ZStack {
-            ForEach(Array(Self.layout(for: face).enumerated()), id: \.offset) { _, point in
+            ForEach(points.indices, id: \.self) { index in
                 Circle()
-                    .fill(face == .end ? Theme.red : color)
+                    .fill(pipColor)
                     .frame(width: dot, height: dot)
-                    .offset(x: point.x * offset, y: point.y * offset)
+                    .offset(x: points[index].x * step, y: points[index].y * step)
             }
         }
         .transition(.opacity)

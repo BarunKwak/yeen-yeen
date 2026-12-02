@@ -80,8 +80,16 @@ struct SeamButton: View {
             }
         }
         .animation(.easeInOut(duration: 0.2), value: confirming)
-        .accessibilityLabel(confirming ? "Tap again to end chat" : "End chat")
-        .accessibilityHint(confirming ? "" : "Shows the seconds left in short waits. Tap to roll, then tap again to end the conversation.")
+        .accessibilityLabel(Text(accessibilityLabel))
+        .accessibilityHint(Text(accessibilityHint))
+    }
+
+    private var accessibilityLabel: String {
+        confirming ? "Tap again to end chat" : "End chat"
+    }
+
+    private var accessibilityHint: String {
+        confirming ? "" : "Shows the seconds left in short waits. Tap to roll, then tap again to end the conversation."
     }
 
     /// Which face the die shows right now.
