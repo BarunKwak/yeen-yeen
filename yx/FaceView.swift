@@ -16,6 +16,10 @@ struct FaceView: View {
     var countdown: Int? = nil
     /// The line shown large during the transcript phase.
     var line: TranscriptLine? = nil
+    /// What to say in the error phase.
+    var failure: TurnFailure = .noSpeech
+    /// Live microphone level, 0…1, for the meter under the mic while recording.
+    var inputLevel: Double = 0
     /// Safe-area room this face must leave on its outer and long edges.
     var inset: FaceInsets.Edge = .zero
     var onDone: (() -> Void)? = nil
@@ -118,10 +122,15 @@ struct FaceView: View {
             transcriptCard
         case .error:
             VStack(spacing: 18) {
-                Image(systemName: "exclamationmark.bubble")
+                Image(systemName: failure == .service ? "wifi.exclamationmark" : "exclamationmark.bubble")
                     .font(.system(size: 36, weight: .semibold))
                     .foregroundStyle(colors.accent)
-                headline(copy.error, secondary: copy.errorSecondary, size: 36)
+                switch failure {
+                case .noSpeech:
+                    headline(copy.error, secondary: copy.errorSecondary, size: 36)
+                case .service:
+                    headline(copy.serviceError, secondary: copy.serviceErrorSecondary, size: 36)
+                }
             }
         case .errorOther:
             headline(copy.oneMoment, secondary: nil, size: 36)
@@ -256,9 +265,8 @@ struct FaceView: View {
                 .font(.system(size: 56, weight: .bold))
                 .foregroundStyle(colors.accent)
                 .symbolEffect(.pulse, isActive: true)
-            Image(systemName: "waveform")
-                .font(.system(size: 24, weight: .semibold))
-                .symbolEffect(.variableColor.iterative.reversing, isActive: true)
+            LevelBars(level: inputLevel, color: colors.foreground)
+                .frame(height: 28)
         }
         .padding(24)
         .background(card)
@@ -307,6 +315,37 @@ struct FaceView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Capsule().fill(colors.card))
+    }
+}
+
+// MARK: - Live input meter
+
+/// Seven bars that follow the microphone level. The middle bars react most, so a steady voice reads
+/// as a peak and silence as a flat row of dots. Each change eases over 80 ms: live, not jittery.
+private struct LevelBars: View {
+    let level: Double
+    let color: Color
+
+    private let weights: [Double] = [0.45, 0.7, 0.9, 1, 0.9, 0.7, 0.45]
+    private let minHeight: CGFloat = 5
+    private let maxHeight: CGFloat = 28
+
+    var body: some View {
+        HStack(spacing: 5) {
+            ForEach(weights.indices, id: \.self) { index in
+                Capsule()
+                    .fill(color.opacity(0.85))
+                    .frame(width: 4, height: height(at: index))
+            }
+        }
+        .frame(height: maxHeight)
+        .animation(.easeOut(duration: 0.08), value: level)
+        .accessibilityHidden(true)
+    }
+
+    private func height(at index: Int) -> CGFloat {
+        let shaped = pow(min(1, max(0, level)), 0.7) * weights[index]
+        return minHeight + (maxHeight - minHeight) * CGFloat(shaped)
     }
 }
 
@@ -360,6 +399,8 @@ private struct FaceCopy {
     let oneMoment: String
     let error: String
     let errorSecondary: String?
+    let serviceError: String
+    let serviceErrorSecondary: String?
     let retryButton: String
     let skipButton: String
     let you: String
@@ -389,6 +430,8 @@ private struct FaceCopy {
                 oneMoment: "One moment…",
                 error: "Couldn't hear that",
                 errorSecondary: nil,
+                serviceError: "Couldn't translate that",
+                serviceErrorSecondary: "Check the connection and try again",
                 retryButton: "Retry",
                 skipButton: "Skip",
                 you: "You",
@@ -416,6 +459,8 @@ private struct FaceCopy {
                 oneMoment: "請稍候…",
                 error: "聽不清楚",
                 errorSecondary: "Couldn't hear that",
+                serviceError: "未能翻譯",
+                serviceErrorSecondary: "請檢查網絡連線後重試",
                 retryButton: "重試",
                 skipButton: "略過",
                 you: "你",

@@ -79,6 +79,12 @@ final class ConversationViewModel {
     /// Why the last turn failed, for the debug overlay. Cleared when a new turn starts processing.
     private(set) var lastError: String?
 
+    /// What the faces should say about the failure while a failed state is up.
+    private(set) var lastFailure: TurnFailure = .noSpeech
+
+    /// Live microphone level, 0…1, while a recording state is active; 0 otherwise.
+    private(set) var inputLevel: Double = 0
+
     /// When `false`, states never advance on their own; use `advance()` (debug button). The pipeline
     /// still runs and parks its result until `advance()` is tapped.
     var autoAdvances: Bool
@@ -93,6 +99,7 @@ final class ConversationViewModel {
 
     private var stateTask: Task<Void, Never>?
     private var pipelineTask: Task<Void, Never>?
+    private var meterTask: Task<Void, Never>?
     /// Audio captured by the recording state that just ended, waiting for the processing state.
     private var lastAudio: RecordedAudio?
     /// The pipeline's result, shown when the matching transcript state is entered.
@@ -174,8 +181,9 @@ final class ConversationViewModel {
     }
 
     /// The current processing step failed (network, no speech, bad response). Also the debug button.
-    func failCurrentTurn() {
+    func failCurrentTurn(_ reason: TurnFailure = .noSpeech) {
         guard let target = state.failed else { return }
+        lastFailure = reason
         enter(target)
     }
 
@@ -191,6 +199,9 @@ final class ConversationViewModel {
         stateTask = nil
         pipelineTask?.cancel()
         pipelineTask = nil
+        meterTask?.cancel()
+        meterTask = nil
+        inputLevel = 0
         countdown = nil
         if state.isRecording {
             lastAudio = recorder.stop()
@@ -220,6 +231,7 @@ final class ConversationViewModel {
             currentLine = nil
             do {
                 try recorder.start()
+                startMetering()
             } catch {
                 // Nothing to do here; processing will fail with `noAudio` and offer Retry / Skip.
                 lastError = error.localizedDescription
@@ -252,6 +264,10 @@ final class ConversationViewModel {
         pipelineTask = Task { [weak self] in
             guard let self else { return }
             do {
+                // A recording that never rose above the noise floor isn't worth a round trip.
+                if let peak = audio?.peakLevel, peak < Self.silenceThreshold {
+                    throw TranslationError.noSpeech
+                }
                 let turn = try await service.translate(audio, spokenBy: side)
                 guard !Task.isCancelled, state == processingState else { return }
                 guard !turn.transcript.isEmpty else { throw TranslationError.noSpeech }
@@ -260,7 +276,28 @@ final class ConversationViewModel {
             } catch {
                 guard !Task.isCancelled, state == processingState else { return }
                 lastError = error.localizedDescription
-                failCurrentTurn()
+                failCurrentTurn(Self.failure(for: error))
+            }
+        }
+    }
+
+    /// Peak input level (0…1) below which a recording is treated as silence. −44 dB on the meter's scale.
+    private static let silenceThreshold = 0.12
+
+    private static func failure(for error: Error) -> TurnFailure {
+        switch error as? TranslationError {
+        case .noSpeech, .noAudio: return .noSpeech
+        default: return .service
+        }
+    }
+
+    /// Publish the recorder's level ~20× a second while recording, for the live meter.
+    private func startMetering() {
+        meterTask = Task { [weak self] in
+            guard let self else { return }
+            while !Task.isCancelled, state.isRecording {
+                inputLevel = recorder.level
+                try? await Task.sleep(for: .milliseconds(50))
             }
         }
     }
@@ -298,7 +335,17 @@ final class ConversationViewModel {
             }
 
             guard autoAdvances, let delay = enteredState.autoAdvanceDelay else { return }
-            try await sleep(delay)
+            if enteredState.isShowingTranscript {
+                // Soft tick on each face of the die (5, 4, 3, 2, 1) while the translated line is up.
+                let whole = Int(delay.seconds)
+                for _ in 1..<max(1, whole) {
+                    try await sleep(.seconds(1))
+                    sounds.play(.tick)
+                }
+                try await sleep(delay - .seconds(max(0, whole - 1)))
+            } else {
+                try await sleep(delay)
+            }
             guard !Task.isCancelled, state == enteredState else { return }
             advance()
         } catch {

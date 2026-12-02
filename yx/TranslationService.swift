@@ -9,6 +9,16 @@ struct RecordedAudio: Sendable {
     /// Container name as the API expects it ("wav").
     let format: String
     let duration: TimeInterval
+    /// Loudest input level seen while recording, 0…1. `nil` when the recorder doesn't meter.
+    var peakLevel: Double? = nil
+}
+
+/// Why a turn failed, as the faces need to explain it. The model maps `TranslationError` onto this.
+enum TurnFailure: Equatable {
+    /// Nothing usable was said (empty transcript, silent or missing recording).
+    case noSpeech
+    /// The round trip itself failed: network, HTTP, unparseable reply.
+    case service
 }
 
 /// What the service returns for one turn: what was said, in the speaker's language, and the
@@ -50,6 +60,8 @@ protocol AudioRecording: AnyObject {
     func start() throws
     /// Returns what was captured since `start()`, or `nil` if nothing usable.
     func stop() -> RecordedAudio?
+    /// Current microphone level, 0 (silence) … 1 (full scale), for the live meter. 0 when not recording.
+    var level: Double { get }
 }
 
 /// Records nothing. For previews, tests and the mock pipeline.
@@ -59,6 +71,7 @@ final class NoopRecorder: AudioRecording {
     func prepare() async {}
     func start() throws {}
     func stop() -> RecordedAudio? { nil }
+    var level: Double { 0 }
 }
 
 extension TranscriptLine {

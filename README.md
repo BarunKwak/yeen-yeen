@@ -17,7 +17,7 @@ worked on without one. No persistence or summary screen yet.
 1. Copy `Secrets.example.plist` to `yx/Secrets.plist` (gitignored; the synchronized group bundles it).
 2. Paste an API key from platform.openai.com into `OPENAI_API_KEY`. A ChatGPT subscription is not
    enough: the key needs API billing enabled. `OPENAI_MODEL` is optional and defaults to
-   `gpt-4o-audio-preview`; any chat model that accepts `input_audio` works.
+   `gpt-audio-1.5`; any chat model that accepts `input_audio` works.
 3. Run on a device or the simulator (the simulator uses the Mac's microphone). The first launch asks
    for microphone access.
 
@@ -68,8 +68,12 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   Rotate the simulator with ⌘← / ⌘→ to see it. The faces paint edge to edge; `FaceInsets` maps the
   safe-area insets through that rotation so each face keeps its buttons clear of the Dynamic Island
   and home indicator.
-- `Theme` holds placeholder colors/fonts. `SoundPlayer` and `LottieView` fail soft until real assets
-  are added; see the comments at the top of each file for the expected filenames.
+- `Theme` holds placeholder colors/fonts. `LottieView` fails soft until real assets are added.
+  `SoundPlayer` synthesizes plain stand-in cues (ticks, beeps, noise bursts) for any cue without a
+  bundled file; drop in real files named after `SoundPlayer.Cue` and they take over.
+- `SpeechRecorder` meters the microphone while recording; the bars under the mic follow the level and
+  a recording that never rises above the noise floor is reported as "Couldn't hear that" without a
+  round trip. Service failures (network, HTTP, bad reply) say "Couldn't translate that" instead.
 
 ## Testing the loop
 

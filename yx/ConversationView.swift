@@ -98,6 +98,8 @@ struct ConversationView: View {
             isActive: model.state.activeSide == side,
             countdown: model.countdown,
             line: model.currentLine,
+            failure: model.lastFailure,
+            inputLevel: model.inputLevel,
             inset: inset,
             onDone: { model.done() },
             onRetry: { model.retry() },

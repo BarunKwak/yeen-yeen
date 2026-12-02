@@ -19,6 +19,7 @@ final class SpeechRecorder: AudioRecording {
 
     private var recorder: AVAudioRecorder?
     private var startedAt: Date?
+    private var peak: Double = 0
     private let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("yx-turn.wav")
 
     init() {}
@@ -47,10 +48,23 @@ final class SpeechRecorder: AudioRecording {
             AVLinearPCMIsBigEndianKey: false,
         ]
         let recorder = try AVAudioRecorder(url: fileURL, settings: settings)
+        recorder.isMeteringEnabled = true
         recorder.prepareToRecord()
         guard recorder.record() else { throw RecorderError.couldNotStart }
         self.recorder = recorder
         startedAt = .now
+        peak = 0
+    }
+
+    /// Average power of the last buffer, mapped from decibels onto 0…1. −50 dB and below reads as
+    /// silence; normal speech at arm's length lands around 0.5–0.8.
+    var level: Double {
+        guard let recorder, recorder.isRecording else { return 0 }
+        recorder.updateMeters()
+        let decibels = Double(recorder.averagePower(forChannel: 0))
+        let linear = min(1, max(0, (decibels + 50) / 50))
+        peak = max(peak, linear)
+        return linear
     }
 
     func stop() -> RecordedAudio? {
@@ -61,7 +75,7 @@ final class SpeechRecorder: AudioRecording {
         startedAt = nil
         // 44 bytes is a bare WAV header; anything that small has no samples.
         guard let data = try? Data(contentsOf: fileURL), data.count > 44 else { return nil }
-        return RecordedAudio(data: data, format: "wav", duration: duration)
+        return RecordedAudio(data: data, format: "wav", duration: duration, peakLevel: peak)
     }
 
     private func discard() {
