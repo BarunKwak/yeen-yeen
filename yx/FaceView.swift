@@ -318,16 +318,20 @@ private struct FlipModifier: ViewModifier {
     func body(content: Content) -> some View {
         content
             .rotation3DEffect(.degrees(angle), axis: (x: 1, y: 0, z: 0), perspective: 0.5)
-            .opacity(max(0, 1 - abs(angle) / 90))
+            .opacity(max(0, 1 - abs(angle) / FlipModifier.edgeOn))
     }
+
+    /// Stop just short of edge-on: at exactly 90° the perspective projection is singular and Core
+    /// Animation logs "ignoring singular matrix" for every flip. The content is invisible by then anyway.
+    static let edgeOn: Double = 89
 }
 
 extension AnyTransition {
     /// Content flips in over the top edge and out over the bottom edge.
     static var flip: AnyTransition {
         .asymmetric(
-            insertion: .modifier(active: FlipModifier(angle: -90), identity: FlipModifier(angle: 0)),
-            removal: .modifier(active: FlipModifier(angle: 90), identity: FlipModifier(angle: 0))
+            insertion: .modifier(active: FlipModifier(angle: -FlipModifier.edgeOn), identity: FlipModifier(angle: 0)),
+            removal: .modifier(active: FlipModifier(angle: FlipModifier.edgeOn), identity: FlipModifier(angle: 0))
         )
     }
 }
