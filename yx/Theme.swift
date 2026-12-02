@@ -21,7 +21,7 @@ struct Theme {
     /// Hairline between the two faces.
     static let hairline = Color(hex: 0x1F1F1B, opacity: 0.12)
 
-    // MARK: Neon (seam button: Begin Chat / phase ring / End Chat)
+    // MARK: Neon (seam button: phase ring / End Chat)
 
     /// Hong Kong sign pink. Stroke, text and glow all use it.
     static let neon = Color(hex: 0xFF3B7F)
@@ -32,6 +32,16 @@ struct Theme {
     /// Slow breathing glow. Off by default; the glow itself is always on.
     static let neonPulse = false
     static let neonPulseDuration: Double = 1.6
+
+    // MARK: Mahjong tile (Start tiles; later the transcript cards)
+
+    /// Ivory face, slightly warmer towards the bottom, with a darker side for depth.
+    static let tileFace = Color(hex: 0xFBF7EE)
+    static let tileFaceShade = Color(hex: 0xEFE6D2)
+    static let tileEdge = Color(hex: 0xD6CAB0)
+    /// Flower-tile magenta and leaf green, from the traditional chrysanthemum tile.
+    static let tilePink = Color(hex: 0xD8479A)
+    static let tileGreen = Color(hex: 0x2F8A5B)
 
     // MARK: Type
 

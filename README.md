@@ -24,10 +24,11 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   for the debug buttons. `phaseTimer` is the current state's nominal length; the seam ring reads it
   against the wall clock. `history` is collected for the coming summary screen but not rendered: only
   the current utterance is ever on screen. Views never decide what comes next.
-- `SeamButton` sits on the hairline, half on each face, styled like a small neon sign. It is
-  **Begin Chat** when idle, an ambient ring that drains over the current phase while a conversation
-  runs (side 1 also sees the seconds left while a translated line is up), and **End chat?** with
-  Cancel / End Chat after a tap, so a stray touch can't end the conversation.
+- `SeamButton` sits on the hairline, half on each face. When idle it is a pile of five vector
+  mahjong tiles spelling S·T·A·R·T (`MahjongTile.swift`); while a conversation runs it is a small
+  neon ring that drains over the current phase (side 1 also sees the seconds left while a translated
+  line is up); after a tap it becomes **End chat?** with Cancel / End Chat, so a stray touch can't
+  end the conversation.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (mock 1.5 s)
   → the line is shown large for 5 s → the other side's turn. If processing fails, that side sees an
   error with **Retry** (record again) or **Skip** (pass the turn).
@@ -42,7 +43,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 
 ## Testing the loop
 
-Tap **Begin Chat** on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
+Tap the **S·T·A·R·T** tiles on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
 side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
 2, 1" → speaks and taps **完成** → translated line → back to side 1, until the ring is tapped and
 **End Chat** confirmed → mahjong tile fall → idle. Leave a recording alone and it ends itself after

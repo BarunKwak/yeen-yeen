@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The one control that lives on the seam between the two faces, styled like a small Hong Kong neon sign.
 ///
-/// It is a single housing that changes job with the conversation:
-/// - `idle`: a capsule reading **Begin Chat** (side 1 orientation).
-/// - running: a wordless ring that drains over the current phase, readable from both seats. While a
-///   translated line is on screen, side 1 also sees the seconds left inside the ring.
+/// It changes job with the conversation:
+/// - `idle`: a pile of five mahjong tiles spelling S·T·A·R·T (`StartTiles`).
+/// - running: a wordless neon ring that drains over the current phase, readable from both seats.
+///   While a translated line is on screen, side 1 also sees the seconds left inside the ring.
 /// - tapped while running: **End chat?** with Cancel / End Chat, so one stray tap can't end things.
 ///
 /// Every morph is 250 ms; only the optional breathing glow (`Theme.neonPulse`) is slower.
@@ -33,7 +33,8 @@ struct SeamButton: View {
         Pulsing { glow in
             switch mode {
             case .begin:
-                beginCapsule(glow: glow)
+                StartTiles(action: onBegin)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
             case .ring:
                 ring(glow: glow)
             case .confirm:
@@ -47,21 +48,6 @@ struct SeamButton: View {
     }
 
     // MARK: Modes
-
-    private func beginCapsule(glow: Double) -> some View {
-        Button(action: onBegin) {
-            Text("Begin Chat")
-                .font(Theme.label(18))
-                .tracking(1)
-                .foregroundStyle(Theme.neon)
-                .neonGlow(intensity: glow)
-                .padding(.horizontal, 30)
-                .padding(.vertical, 15)
-                .background(neonHousing(Capsule(), glow: glow))
-        }
-        .buttonStyle(.plain)
-        .transition(.opacity)
-    }
 
     private func ring(glow: Double) -> some View {
         Button {
@@ -172,7 +158,7 @@ private struct Pulsing<Content: View>: View {
 
 // MARK: - Previews
 
-#Preview("Begin") {
+#Preview("Start tiles") {
     SeamButton(state: .idle, timer: nil, onBegin: {}, onEnd: {})
         .padding(40)
         .background(Theme.cream)

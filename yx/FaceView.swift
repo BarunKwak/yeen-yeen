@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Every button that belongs to a face (Done, Retry, Skip) is rendered here, anchored to the face's
 /// bottom edge, so it rotates with the face and never jumps between phases. The parent supplies the
-/// intents; a `nil` closure hides that button. Begin Chat / End Chat live on the seam (`SeamButton`).
+/// intents; a `nil` closure hides that button. the Start tiles and End Chat live on the seam (`SeamButton`).
 ///
 /// Only the current utterance is ever shown; there is no history list.
 struct FaceView: View {
@@ -30,8 +30,8 @@ struct FaceView: View {
 
     /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
     private let actionBarHeight: CGFloat = 64
-    /// Room kept clear around the seam so content never sits under the seam button.
-    private let seamClearance: CGFloat = 40
+    /// Room kept clear around the seam so content never sits under the seam button or the start tiles.
+    private let seamClearance: CGFloat = 72
 
     var body: some View {
         ZStack {
@@ -70,7 +70,11 @@ struct FaceView: View {
     private var content: some View {
         switch phase {
         case .idle:
-            headline(copy.hello, secondary: copy.helloSecondary, size: 44)
+            Text(copy.hello)
+                .font(Theme.display(88))
+                .tracking(-1)
+                .minimumScaleFactor(0.5)
+                .lineLimit(1)
         case .greeting:
             VStack(spacing: 18) {
                 countdownDigit(countdown)
@@ -336,7 +340,6 @@ extension AnyTransition {
 /// TODO(localization): move to a string catalog once there is more than one language pair.
 private struct FaceCopy {
     let hello: String
-    let helloSecondary: String?
     let greeting: String
     let greetingSecondary: String?
     let ready: String
@@ -365,8 +368,7 @@ private struct FaceCopy {
         switch side {
         case .side1:
             return FaceCopy(
-                hello: "Hello",
-                helloSecondary: nil,
+                hello: "Hello!",
                 greeting: "You will be speaking first",
                 greetingSecondary: nil,
                 ready: "Ready",
@@ -393,8 +395,7 @@ private struct FaceCopy {
             )
         case .side2:
             return FaceCopy(
-                hello: "你好",
-                helloSecondary: nil,
+                hello: "你好!",
                 greeting: "請稍候，稍後輪到你",
                 greetingSecondary: "One moment, you will be speaking second",
                 ready: "準備",
