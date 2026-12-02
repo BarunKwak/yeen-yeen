@@ -5,7 +5,7 @@ import SwiftUI
 /// It changes job with the conversation:
 /// - `idle`: a pile of five mahjong tiles spelling S·T·A·R·T (`StartTiles`).
 /// - running: a single die (`SeamDie`). It counts the short waits, 3-2-1 before someone speaks and
-///   5-4-3-2-1 while a translated line is up, and sits on a blank face while someone is talking.
+///   5-4-3-2-1 while a translated line is up, and shows a red stop square while someone is talking.
 ///   It rolls once when a turn goes off for translation.
 /// - tapped while running: the die rolls and lands on one big red pip, **Tap again to end**.
 ///   A second tap within 4 s ends the chat; otherwise it rolls back to where it was.
@@ -98,9 +98,9 @@ struct SeamButton: View {
         if let countdown, countdown > 0 { return .pips(countdown) }
         if state.isShowingTranscript, let timer {
             let seconds = timer.secondsRemaining(at: date)
-            return seconds > 0 ? .pips(min(seconds, 6)) : .blank
+            return seconds > 0 ? .pips(min(seconds, 6)) : .stop
         }
-        return .blank
+        return .stop
     }
 
     private func setConfirming(_ value: Bool) {

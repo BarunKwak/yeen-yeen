@@ -27,7 +27,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 - `SeamButton` sits on the hairline, half on each face. When idle it is a pile of five vector
   mahjong tiles spelling S·T·A·R·T (`MahjongTile.swift`); while a conversation runs it is one flat
   white die with red pips (`SeamDie.swift`). The die counts the short
-  waits in pips (3-2-1 before someone speaks, 5-4-3-2-1 while a translated line is up), sits blank
+  waits in pips (3-2-1 before someone speaks, 5-4-3-2-1 while a translated line is up), shows a red stop square
   while someone talks, and rolls once when a turn goes off for translation. Tapping it rolls it onto a
   big red pip, **Tap again to end**; a second tap within 4 s ends the chat, otherwise it rolls back.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (mock 1.5 s)

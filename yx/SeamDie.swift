@@ -9,7 +9,8 @@ import SwiftUI
 /// (half turn with a lift, 280 ms). Nothing here is longer than 300 ms.
 struct SeamDie: View {
     enum Face: Hashable {
-        case blank
+        /// Red stop square: shown while someone is speaking, when there is nothing to count.
+        case stop
         case pips(Int)
         /// One big red pip, like the ace on a Chinese die: "tap again to end".
         case end
@@ -48,10 +49,15 @@ struct SeamDie: View {
     }
 
     private var pips: some View {
-        let dot = size * (face == .end ? 0.34 : 0.17)
-        let step = size * 0.24
+        let dot = size * (face == .end ? 0.38 : 0.21)
+        let step = size * 0.25
         let points = Self.layout(for: face)
         return ZStack {
+            if face == .stop {
+                RoundedRectangle(cornerRadius: size * 0.05, style: .continuous)
+                    .fill(Theme.red)
+                    .frame(width: size * 0.32, height: size * 0.32)
+            }
             ForEach(points.indices, id: \.self) { index in
                 Circle()
                     .fill(Theme.red)
@@ -71,7 +77,7 @@ struct SeamDie: View {
         let ml = CGPoint(x: -1, y: 0), mr = CGPoint(x: 1, y: 0)
         let c = CGPoint.zero
         switch face {
-        case .blank: return []
+        case .stop: return []
         case .end: return [c]
         case .pips(let n):
             switch max(0, min(n, 6)) {
@@ -99,7 +105,7 @@ struct SeamDie: View {
             ForEach([5, 4, 3, 2, 1], id: \.self) { n in
                 SeamDie(face: .pips(n))
             }
-            SeamDie(face: .blank)
+            SeamDie(face: .stop)
             SeamDie(face: .end)
         }
     }
