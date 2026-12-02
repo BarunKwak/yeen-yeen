@@ -35,8 +35,8 @@ final class SoundPlayer {
 
     init(bundle: Bundle = .main) {
         self.bundle = bundle
-        // TODO(speech): switch to `.playAndRecord` once the recognizer needs the microphone.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
+        // The audio session category is owned by `SpeechRecorder` (`.playAndRecord`); cues play through
+        // whatever it set. Previews without a recorder fall back to the system default.
     }
 
     /// Load every cue up front so the first play isn't late.

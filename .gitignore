@@ -16,3 +16,6 @@ Packages/
 
 # macOS
 .DS_Store
+
+# Local secrets (copy Secrets.example.plist to yx/Secrets.plist)
+yx/Secrets.plist

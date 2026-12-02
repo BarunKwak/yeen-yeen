@@ -19,7 +19,7 @@ struct ConversationView: View {
     // a nonisolated context under Swift 5 language mode, so the default is built inside the body instead.
     @MainActor
     init(model: ConversationViewModel? = nil) {
-        _model = State(initialValue: model ?? ConversationViewModel())
+        _model = State(initialValue: model ?? ConversationViewModel.live())
     }
 
     var body: some View {
@@ -45,6 +45,7 @@ struct ConversationView: View {
         .onAppear {
             UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             updateRotation(for: UIDevice.current.orientation)
+            model.prepareAudio()
         }
         .onReceive(orientationChanges) { _ in
             updateRotation(for: UIDevice.current.orientation)
@@ -111,10 +112,22 @@ struct ConversationView: View {
     @ViewBuilder
     private var debugControls: some View {
         #if DEBUG
-        HStack(spacing: 8) {
-            debugAdvanceButton
-            if model.state.isProcessing {
-                debugFailButton
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                debugAdvanceButton
+                if model.state.isProcessing {
+                    debugFailButton
+                }
+                if !ConversationViewModel.isLivePipelineConfigured {
+                    Text("mock").monospaced().font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.inkMuted)
+                }
+            }
+            if model.state.isFailed, let error = model.lastError {
+                Text(error)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(Theme.red)
+                    .lineLimit(3)
+                    .frame(maxWidth: 260, alignment: .leading)
             }
         }
         .opacity(0.6)
@@ -280,6 +293,6 @@ struct FaceInsets: Equatable {
     ConversationView(model: .preview(.ending))
 }
 
-#Preview("Live loop") {
-    ConversationView(model: ConversationViewModel(sounds: SoundPlayer(bundle: .main)))
+#Preview("Live loop (scripted)") {
+    ConversationView(model: ConversationViewModel(sounds: SoundPlayer(bundle: .main), recorder: NoopRecorder()))
 }

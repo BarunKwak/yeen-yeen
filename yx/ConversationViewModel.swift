@@ -1,11 +1,10 @@
 import Foundation
 import Observation
 
-/// One mock round trip: side 1 speaks, then side 2 answers. The script cycles until END is tapped.
+/// One scripted round trip: side 1 speaks, then side 2 answers. Played back by `MockTranslationService`
+/// when no API key is configured; the script cycles until END is tapped.
 ///
 /// Side-2 text is standard written Chinese with Hong Kong usage (書面語), Traditional characters.
-/// TODO(speech): replace with live recognition results.
-/// TODO(translation): replace with the translation service response.
 struct MockExchange {
     let side1: TranscriptLine
     let side2: TranscriptLine
@@ -77,28 +76,40 @@ final class ConversationViewModel {
     /// TODO(persistence): store finished conversations for the summary and history screens.
     private(set) var history: [TranscriptLine] = []
 
-    /// When `false`, states never advance on their own; use `advance()` (debug button).
+    /// Why the last turn failed, for the debug overlay. Cleared when a new turn starts processing.
+    private(set) var lastError: String?
+
+    /// When `false`, states never advance on their own; use `advance()` (debug button). The pipeline
+    /// still runs and parks its result until `advance()` is tapped.
     var autoAdvances: Bool
 
     // MARK: Dependencies
 
     private let sounds: SoundPlayer
-    private let script: [MockExchange]
+    private let recorder: AudioRecording
+    private let service: TranslationService
     /// Multiplier applied to every delay. `1` is real time; previews and tests can speed things up.
     private let timeScale: Double
 
-    private var exchangeIndex = 0
     private var stateTask: Task<Void, Never>?
+    private var pipelineTask: Task<Void, Never>?
+    /// Audio captured by the recording state that just ended, waiting for the processing state.
+    private var lastAudio: RecordedAudio?
+    /// The pipeline's result, shown when the matching transcript state is entered.
+    private var pendingLine: TranscriptLine?
 
+    /// - Parameter service: `nil` uses the scripted mock, with its delay scaled like everything else.
     init(
         sounds: SoundPlayer = .shared,
-        script: [MockExchange] = MockExchange.sample,
+        recorder: AudioRecording,
+        service: TranslationService? = nil,
         initialState: ConversationState = .idle,
         autoAdvances: Bool = true,
         timeScale: Double = 1
     ) {
         self.sounds = sounds
-        self.script = script
+        self.recorder = recorder
+        self.service = service ?? MockTranslationService(delay: .seconds(1.5 * timeScale))
         self.autoAdvances = autoAdvances
         self.timeScale = timeScale
         enter(initialState)
@@ -112,11 +123,13 @@ final class ConversationViewModel {
         state.phase(for: side, isCountingDown: isCountingDown)
     }
 
-    private var currentExchange: MockExchange? {
-        script.indices.contains(exchangeIndex) ? script[exchangeIndex] : nil
-    }
-
     // MARK: Intents
+
+    /// Ask for microphone permission and set up the audio session. Call once when the screen appears,
+    /// so the prompt doesn't land in the middle of the intro countdown.
+    func prepareAudio() {
+        Task { await recorder.prepare() }
+    }
 
     /// Start a new conversation from `idle`.
     func start() {
@@ -154,17 +167,13 @@ final class ConversationViewModel {
         enter(.ending)
     }
 
-    /// Move to the next state immediately, cancelling any running timer. Used by the debug button.
+    /// Move to the next state immediately, cancelling any running timer or pipeline call. Used by
+    /// the debug button and by the pipeline when a turn comes back.
     func advance() {
-        let next = state.next
-        if state == .showingTranscriptSide2, next == .recordingSide1, !script.isEmpty {
-            exchangeIndex = (exchangeIndex + 1) % script.count
-        }
-        enter(next)
+        enter(state.next)
     }
 
-    /// Debug: pretend the current processing step failed.
-    /// TODO(translation): call this from the real pipeline on network / empty-transcript errors.
+    /// The current processing step failed (network, no speech, bad response). Also the debug button.
     func failCurrentTurn() {
         guard let target = state.failed else { return }
         enter(target)
@@ -180,7 +189,12 @@ final class ConversationViewModel {
     private func enter(_ newState: ConversationState) {
         stateTask?.cancel()
         stateTask = nil
+        pipelineTask?.cancel()
+        pipelineTask = nil
         countdown = nil
+        if state.isRecording {
+            lastAudio = recorder.stop()
+        }
 
         state = newState
         phaseTimer = Self.phaseTimer(for: newState, timeScale: timeScale)
@@ -196,25 +210,29 @@ final class ConversationViewModel {
     private func apply(entering newState: ConversationState) {
         switch newState {
         case .idle:
-            exchangeIndex = 0
             currentLine = nil
+            pendingLine = nil
         case .intro:
-            exchangeIndex = 0
             currentLine = nil
+            pendingLine = nil
             history = []
         case .recordingSide1, .recordingSide2:
-            // TODO(speech): start the recorder for this side here; stop it in `done()`.
             currentLine = nil
-        case .processingSide1, .processingSide2:
-            // TODO(translation): upload the recording, transcribe, translate; then `advance()` or `failCurrentTurn()`.
-            break
-        case .showingTranscriptSide1:
-            if let line = currentExchange?.side1 {
-                record(line)
+            do {
+                try recorder.start()
+            } catch {
+                // Nothing to do here; processing will fail with `noAudio` and offer Retry / Skip.
+                lastError = error.localizedDescription
             }
-        case .showingTranscriptSide2:
-            if let line = currentExchange?.side2 {
+        case .processingSide1, .processingSide2:
+            runPipeline(for: newState)
+        case .showingTranscriptSide1, .showingTranscriptSide2:
+            if let line = pendingLine {
                 record(line)
+                pendingLine = nil
+            } else {
+                // Debug skip before the round trip returned.
+                currentLine = nil
             }
         case .failedSide1, .failedSide2:
             currentLine = nil
@@ -224,12 +242,33 @@ final class ConversationViewModel {
         }
     }
 
-    /// Show `line` large and add it to the history. The script cycles, so each utterance gets a fresh id
-    /// rather than reusing the static sample's; history entries must stay unique.
+    /// Send the last recording through the service. On success the line waits in `pendingLine` and the
+    /// state advances (if `autoAdvances`); on any error the turn fails and the side gets Retry / Skip.
+    private func runPipeline(for processingState: ConversationState) {
+        guard let side = processingState.activeSide else { return }
+        let audio = lastAudio
+        lastAudio = nil
+        lastError = nil
+        pipelineTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let turn = try await service.translate(audio, spokenBy: side)
+                guard !Task.isCancelled, state == processingState else { return }
+                guard !turn.transcript.isEmpty else { throw TranslationError.noSpeech }
+                pendingLine = TranscriptLine(turn: turn, speaker: side)
+                if autoAdvances { advance() }
+            } catch {
+                guard !Task.isCancelled, state == processingState else { return }
+                lastError = error.localizedDescription
+                failCurrentTurn()
+            }
+        }
+    }
+
+    /// Show `line` large and add it to the history.
     private func record(_ line: TranscriptLine) {
-        let utterance = TranscriptLine(speaker: line.speaker, english: line.english, other: line.other)
-        currentLine = utterance
-        history.append(utterance)
+        currentLine = line
+        history.append(line)
     }
 
     private func playCue(entering newState: ConversationState) {
@@ -289,17 +328,21 @@ private extension Duration {
 
 #if DEBUG
 extension ConversationViewModel {
-    /// A frozen view model parked in `state`, for previews. Seeds one line of history so the pinned strip shows.
+    /// A frozen view model parked in `state`, for previews, with a scripted line on the transcript screens.
     static func preview(_ state: ConversationState, countdown: Int? = nil) -> ConversationViewModel {
         let model = ConversationViewModel(
             sounds: SoundPlayer(bundle: .main),
+            recorder: NoopRecorder(),
             initialState: state,
             autoAdvances: false
         )
         model.stateTask?.cancel()
+        model.pipelineTask?.cancel()
         model.countdown = countdown
-        if model.history.isEmpty, state.isConversationRunning, state != .intro {
-            model.history = [MockExchange.sample[0].side1]
+        switch state {
+        case .showingTranscriptSide1: model.record(MockExchange.sample[0].side1)
+        case .showingTranscriptSide2: model.record(MockExchange.sample[0].side2)
+        default: break
         }
         return model
     }

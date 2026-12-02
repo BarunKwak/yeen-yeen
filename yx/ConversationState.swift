@@ -141,13 +141,13 @@ enum ConversationState: String, CaseIterable, Identifiable {
     ///
     /// TODO(speech): recording normally ends on DONE; the 60 s value is only a safety cap. Consider
     /// silence detection so side 2 rarely has to find the button.
-    /// TODO(translation): processing should end when the network round trip returns; 1.5 s is a mock.
+    /// Processing has no delay: it ends when the pipeline round trip returns (or fails).
     var autoAdvanceDelay: Duration? {
         switch self {
         case .idle: return nil
         case .intro: return .milliseconds(600)
         case .recordingSide1, .recordingSide2: return .seconds(60)
-        case .processingSide1, .processingSide2: return .milliseconds(1500)
+        case .processingSide1, .processingSide2: return nil
         case .showingTranscriptSide1, .showingTranscriptSide2: return .seconds(5)
         case .failedSide1, .failedSide2: return nil
         case .ending: return .milliseconds(3500)
