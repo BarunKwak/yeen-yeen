@@ -21,6 +21,18 @@ struct Theme {
     /// Hairline between the two faces.
     static let hairline = Color(hex: 0x1F1F1B, opacity: 0.12)
 
+    // MARK: Neon (seam button: Begin Chat / phase ring / End Chat)
+
+    /// Hong Kong sign pink. Stroke, text and glow all use it.
+    static let neon = Color(hex: 0xFF3B7F)
+    /// Dark housing behind the tube so the sign reads the same on cream and on green.
+    static let neonHousing = Color(hex: 0x1A1A1E)
+    /// Faint tube colour for the unfilled part of the ring.
+    static let neonOff = Color(hex: 0xFF3B7F, opacity: 0.22)
+    /// Slow breathing glow. Off by default; the glow itself is always on.
+    static let neonPulse = false
+    static let neonPulseDuration: Double = 1.6
+
     // MARK: Type
 
     // TODO(design): swap for the custom typeface. Register the font file under UIAppFonts in Info.plist,
@@ -55,6 +67,16 @@ struct Theme {
 
     static let cornerRadius: CGFloat = 28
     static let facePadding: CGFloat = 28
+}
+
+extension View {
+    /// Two stacked shadows approximate a neon tube's halo: a tight bright one and a wide soft one.
+    /// `intensity` scales both, so the optional pulse can breathe them.
+    func neonGlow(_ color: Color = Theme.neon, intensity: Double = 1) -> some View {
+        self
+            .shadow(color: color.opacity(0.9 * intensity), radius: 4)
+            .shadow(color: color.opacity(0.45 * intensity), radius: 14)
+    }
 }
 
 extension Color {

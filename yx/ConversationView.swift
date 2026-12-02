@@ -28,14 +28,17 @@ struct ConversationView: View {
             let faceSize = quarterTurned
                 ? CGSize(width: proxy.size.height, height: proxy.size.width)
                 : proxy.size
+            let insets = FaceInsets(screen: proxy.safeAreaInsets, rotation: deviceRotation)
 
-            splitFaces
+            splitFaces(insets: insets)
                 .frame(width: faceSize.width, height: faceSize.height)
                 .rotationEffect(deviceRotation)
                 .frame(width: proxy.size.width, height: proxy.size.height)
-                .animation(.snappy(duration: 0.4), value: deviceRotation)
+                .animation(.snappy(duration: 0.25), value: deviceRotation)
         }
         .background(Theme.cream)
+        // The faces paint edge to edge (the web equivalent of viewport-fit=cover); `FaceInsets` then
+        // hands each face the inset for its own outer edge so content clears the island and home indicator.
         .ignoresSafeArea()
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -51,20 +54,21 @@ struct ConversationView: View {
     // MARK: Layout
 
     /// Side 2 on top (flipped), side 1 on the bottom. Each face owns its own buttons.
-    private var splitFaces: some View {
+    private func splitFaces(insets: FaceInsets) -> some View {
         ZStack {
             VStack(spacing: 0) {
-                face(.side2)
+                face(.side2, inset: insets.side2)
                     .rotationEffect(.degrees(180))
 
                 Rectangle()
                     .fill(Theme.hairline)
                     .frame(height: 1)
 
-                face(.side1)
-                    .overlay(alignment: .bottom) {
+                face(.side1, inset: insets.side1)
+                    .overlay(alignment: .topLeading) {
                         debugControls
-                            .padding(.bottom, Theme.facePadding * 0.5 + 14)
+                            .padding(.top, Theme.facePadding * 0.6)
+                            .padding(.leading, insets.side1.horizontal + Theme.facePadding * 0.6)
                     }
             }
 
@@ -73,28 +77,35 @@ struct ConversationView: View {
                     .transition(.opacity)
                     .allowsHitTesting(false)
             }
+
+            // Centred in the ZStack, which puts it exactly on the hairline: half on each face.
+            SeamButton(
+                state: model.state,
+                timer: model.phaseTimer,
+                onBegin: { model.start() },
+                onEnd: { model.end() }
+            )
         }
-        .animation(.easeInOut(duration: 0.3), value: model.state == .ending)
+        .animation(.easeInOut(duration: 0.25), value: model.state == .ending)
     }
 
-    private func face(_ side: Side) -> some View {
+    private func face(_ side: Side, inset: FaceInsets.Edge) -> some View {
         FaceView(
             side: side,
             phase: model.phase(for: side),
             isActive: model.state.activeSide == side,
             countdown: model.countdown,
             line: model.currentLine,
-            pinnedLine: model.pinnedLine,
-            onStart: side == .side1 ? { model.start() } : nil,
-            onEnd: side == .side1 ? { model.end() } : nil,
+            inset: inset,
             onDone: { model.done() },
             onRetry: { model.retry() },
             onSkip: { model.skip() },
+            onSkipTranscript: side == .side1 ? { model.skipTranscript() } : nil,
             namespace: namespace
         )
     }
 
-    // MARK: Debug controls (Debug builds only; sit in the free middle of side 1's action bar)
+    // MARK: Debug controls (Debug builds only; top-left of side 1, under the seam)
 
     @ViewBuilder
     private var debugControls: some View {
@@ -175,6 +186,54 @@ struct ConversationView: View {
         @unknown default:
             break
         }
+    }
+}
+
+// MARK: - Safe-area insets per face
+
+/// The screen's safe-area insets, re-expressed for each face after `ConversationView` rotates the split.
+///
+/// Side 1 is always the half nearest the user; its "outer" edge is whichever physical screen edge that
+/// half touches (the bottom in portrait, left or right in landscape). Side 2's outer edge is the opposite
+/// one. Each face pads its action bar by its own outer inset, and both pad horizontally by the larger
+/// of the two remaining insets.
+struct FaceInsets: Equatable {
+    struct Edge: Equatable {
+        /// Inset on the face's far edge (away from the seam): home indicator for side 1, island for side 2.
+        var outer: CGFloat
+        /// Inset to apply on both long edges of the face.
+        var horizontal: CGFloat
+
+        static let zero = Edge(outer: 0, horizontal: 0)
+    }
+
+    var side1: Edge
+    var side2: Edge
+
+    init(side1: Edge, side2: Edge) {
+        self.side1 = side1
+        self.side2 = side2
+    }
+
+    init(screen: EdgeInsets, rotation: Angle) {
+        let turns = Int((rotation.degrees / 90).rounded()) & 3
+        // Physical screen edges touched by side 1's outer edge / side 2's outer edge, and the two
+        // edges running alongside the split, for each quarter turn of the content.
+        let (outer1, outer2, sideA, sideB): (CGFloat, CGFloat, CGFloat, CGFloat)
+        switch turns {
+        case 1:  // content rotated 90° clockwise: side 1's bottom is the screen's left edge
+            (outer1, outer2, sideA, sideB) = (screen.leading, screen.trailing, screen.top, screen.bottom)
+        case 2:  // upside down
+            (outer1, outer2, sideA, sideB) = (screen.top, screen.bottom, screen.leading, screen.trailing)
+        case 3:  // rotated 90° counter-clockwise
+            (outer1, outer2, sideA, sideB) = (screen.trailing, screen.leading, screen.top, screen.bottom)
+        default: // portrait
+            (outer1, outer2, sideA, sideB) = (screen.bottom, screen.top, screen.leading, screen.trailing)
+        }
+        let horizontal = max(sideA, sideB)
+        side1 = Edge(outer: outer1, horizontal: horizontal)
+        // Side 2's bar sits at the physical top in portrait; give it a little extra past the island.
+        side2 = Edge(outer: outer2 + (outer2 > 0 ? 8 : 0), horizontal: horizontal)
     }
 }
 

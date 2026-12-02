@@ -18,32 +18,39 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 - `ConversationState` is the explicit state machine. Every transition lives in
   `ConversationState.next` (forward / Skip), `.retry` and `.failed`; per-state timing is in
   `autoAdvanceDelay` and `countdownSeconds`. The loop has no fixed length: it runs until side 1 taps
-  **End**.
+  **End Chat**.
 - `ConversationViewModel` owns the state, runs the timers, and exposes the intents `start()`,
-  `done()`, `retry()`, `skip()`, `end()`, plus `advance()` and `failCurrentTurn()` for the debug
-  buttons. `pinnedLine` is the previous utterance, kept in a strip while the next turn happens.
-  Views never decide what comes next.
+  `done()`, `retry()`, `skip()`, `skipTranscript()`, `end()`, plus `advance()` and `failCurrentTurn()`
+  for the debug buttons. `phaseTimer` is the current state's nominal length; the seam ring reads it
+  against the wall clock. `history` is collected for the coming summary screen but not rendered: only
+  the current utterance is ever on screen. Views never decide what comes next.
+- `SeamButton` sits on the hairline, half on each face, styled like a small neon sign. It is
+  **Begin Chat** when idle, an ambient ring that drains over the current phase while a conversation
+  runs (side 1 also sees the seconds left while a translated line is up), and **End chat?** with
+  Cancel / End Chat after a tap, so a stray touch can't end the conversation.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (mock 1.5 s)
   → the line is shown large for 5 s → the other side's turn. If processing fails, that side sees an
   error with **Retry** (record again) or **Skip** (pass the turn).
 - `ConversationView` splits the screen into two `FaceView`s. Side 2 is rotated 180°; the whole split is
   rotated again to follow the physical device orientation (interface orientation is locked to
   portrait), so side 1 always reads upright for the user and side 2 for the person across the table.
-  Rotate the simulator with ⌘← / ⌘→ to see it.
+  Rotate the simulator with ⌘← / ⌘→ to see it. The faces paint edge to edge; `FaceInsets` maps the
+  safe-area insets through that rotation so each face keeps its buttons clear of the Dynamic Island
+  and home indicator.
 - `Theme` holds placeholder colors/fonts. `SoundPlayer` and `LottieView` fail soft until real assets
   are added; see the comments at the top of each file for the expected filenames.
 
 ## Testing the loop
 
-Tap **Start** on side 1: intro countdown → side 1 speaks and taps **Done** → "Translating…" on side
-1, "正在翻譯… / 請稍候" on side 2 → transcript hero (5 s) → side 2 "準備 3, 2, 1" → speaks and taps
-**完成** → transcript → back to side 1, until **End** → mahjong tile fall → idle. Leave a recording
-alone and it ends itself after 60 s. The mock script cycles, so the loop can run as long as you like.
+Tap **Begin Chat** on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
+side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
+2, 1" → speaks and taps **完成** → translated line → back to side 1, until the ring is tapped and
+**End Chat** confirmed → mahjong tile fall → idle. Leave a recording alone and it ends itself after
+60 s. The mock script cycles, so the loop can run as long as you like.
 
-Every button lives in a bottom bar on its own face: side 1 has **End** bottom-left and the turn's
-action (**Start** / **Done** / **Retry** + **Skip**) bottom-right; side 2's **完成** and **重試** /
-**略過** span its far edge so they're closest to the other person's hand.
+Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,
+**Skip** + **Retry** (略過 / 重試) splitting the width on an error.
 
-Debug controls (Debug builds only) sit in the middle of side 1's bar: the outlined pill shows the
+Debug controls (Debug builds only) sit top-left on side 1, under the seam: the outlined pill shows the
 current state and skips to the next one without waiting; while processing, a red **fail** pill sends
 that turn to the error state so you can try Retry / Skip on either face.

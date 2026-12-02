@@ -3,9 +3,11 @@ import SwiftUI
 /// One of the two faces of the phone. Purely presentational: it renders a `FacePhase` and never
 /// decides what comes next. The parent handles rotation so side 2 reads upright from across the table.
 ///
-/// Every button that belongs to a face (Start, End, Done, Retry, Skip) is rendered here, anchored to
-/// the face's bottom edge, so it rotates with the face and never jumps between phases. The parent
-/// supplies the intents; a `nil` closure hides that button.
+/// Every button that belongs to a face (Done, Retry, Skip) is rendered here, anchored to the face's
+/// bottom edge, so it rotates with the face and never jumps between phases. The parent supplies the
+/// intents; a `nil` closure hides that button. Begin Chat / End Chat live on the seam (`SeamButton`).
+///
+/// Only the current utterance is ever shown; there is no history list.
 struct FaceView: View {
     let side: Side
     let phase: FacePhase
@@ -14,13 +16,13 @@ struct FaceView: View {
     var countdown: Int? = nil
     /// The line shown large during the transcript phase.
     var line: TranscriptLine? = nil
-    /// The previous line, kept in a strip at the top while the next turn happens.
-    var pinnedLine: TranscriptLine? = nil
-    var onStart: (() -> Void)? = nil
-    var onEnd: (() -> Void)? = nil
+    /// Safe-area room this face must leave on its outer and long edges.
+    var inset: FaceInsets.Edge = .zero
     var onDone: (() -> Void)? = nil
     var onRetry: (() -> Void)? = nil
     var onSkip: (() -> Void)? = nil
+    /// Side 1 only: dismiss the translated line early.
+    var onSkipTranscript: (() -> Void)? = nil
     let namespace: Namespace.ID
 
     private var copy: FaceCopy { FaceCopy.forSide(side) }
@@ -28,43 +30,37 @@ struct FaceView: View {
 
     /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
     private let actionBarHeight: CGFloat = 64
+    /// Room kept clear around the seam so content never sits under the seam button.
+    private let seamClearance: CGFloat = 40
 
     var body: some View {
         ZStack {
             colors.background
 
             VStack(spacing: 0) {
-                Spacer(minLength: 0)
+                Spacer(minLength: seamClearance)
                 content
-                    .padding(.horizontal, Theme.facePadding)
+                    .padding(.horizontal, Theme.facePadding + inset.horizontal)
                     .transition(.flip)
                     .id(phase)
                 Spacer(minLength: 0)
                 actionBar
                     .frame(height: actionBarHeight)
-                    .padding(.horizontal, Theme.facePadding * 0.6)
-                    .padding(.bottom, Theme.facePadding * 0.5)
-            }
-
-            if let pinnedLine, phase.showsPinnedLine {
-                pinnedStrip(pinnedLine)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .padding(.top, Theme.facePadding)
-                    .padding(.horizontal, Theme.facePadding * 0.6)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.horizontal, Theme.facePadding * 0.6 + inset.horizontal)
+                    .padding(.bottom, Theme.facePadding * 0.5 + inset.outer)
             }
 
             if isActive {
                 turnToken
                     .matchedGeometryEffect(id: "turnToken", in: namespace)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                    .padding(Theme.facePadding * 0.6)
+                    .padding(.top, Theme.facePadding * 0.6)
+                    .padding(.trailing, Theme.facePadding * 0.6 + inset.horizontal)
             }
         }
         .foregroundStyle(colors.foreground)
-        .animation(.spring(duration: 0.45, bounce: 0.15), value: phase)
-        .animation(.spring(duration: 0.6, bounce: 0.2), value: isActive)
-        .animation(.easeOut(duration: 0.3), value: pinnedLine)
+        .animation(.easeInOut(duration: 0.28), value: phase)
+        .animation(.easeInOut(duration: 0.28), value: isActive)
         .clipped()
     }
 
@@ -74,22 +70,29 @@ struct FaceView: View {
     private var content: some View {
         switch phase {
         case .idle:
-            idleContent
+            headline(copy.hello, secondary: copy.helloSecondary, size: 44)
         case .greeting:
-            stacked(title: copy.greeting, subtitle: copy.greetingSecondary) {
+            VStack(spacing: 18) {
                 countdownDigit(countdown)
+                copyBlock(copy.greeting, secondary: copy.greetingSecondary)
             }
         case .countdown:
-            stacked(title: copy.ready, subtitle: copy.readySecondary) {
+            VStack(spacing: 18) {
                 countdownDigit(countdown)
+                copyBlock(copy.ready, secondary: copy.readySecondary)
             }
         case .recording:
-            VStack(spacing: 18) {
-                headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
-                micIndicator
-                if onDone != nil {
-                    Text(copy.doneHint).font(Theme.body(15)).opacity(0.6)
+            VStack(spacing: 24) {
+                VStack(spacing: 8) {
+                    headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
+                    if onDone != nil {
+                        Text(copy.doneHint)
+                            .font(Theme.body(15))
+                            .multilineTextAlignment(.center)
+                            .opacity(0.6)
+                    }
                 }
+                micIndicator
             }
         case .listening:
             VStack(spacing: 14) {
@@ -126,42 +129,29 @@ struct FaceView: View {
 
     // MARK: Bottom action bar
 
-    /// Side 1: End sits bottom-left, the turn's call to action bottom-right (same spot as Start).
-    /// Side 2: the call to action spans the far edge so a stranger can't miss it.
+    /// The turn's call to action spans the face's far edge, nearest that person's hand.
+    /// Done is the only primary button; Skip and Retry split the width; Skip (transcript) is quiet.
     @ViewBuilder
     private var actionBar: some View {
-        switch side {
-        case .side1:
-            HStack(spacing: 12) {
-                if let onEnd, phase != .idle, phase != .ending {
-                    quietButton(copy.endButton, action: onEnd)
-                }
-                Spacer()
-                primaryActions(fullWidth: false)
-            }
-        case .side2:
-            primaryActions(fullWidth: true)
-        }
-    }
-
-    @ViewBuilder
-    private func primaryActions(fullWidth: Bool) -> some View {
         switch phase {
-        case .idle:
-            if let onStart {
-                faceButton(copy.startButton, prominent: true, fullWidth: fullWidth, action: onStart)
-            }
         case .recording:
             if let onDone {
-                faceButton(copy.doneButton, prominent: true, fullWidth: fullWidth, action: onDone)
+                faceButton(copy.doneButton, prominent: true, action: onDone)
             }
         case .error:
             HStack(spacing: 12) {
                 if let onSkip {
-                    faceButton(copy.skipButton, prominent: false, fullWidth: fullWidth, action: onSkip)
+                    faceButton(copy.skipButton, prominent: false, action: onSkip)
                 }
                 if let onRetry {
-                    faceButton(copy.retryButton, prominent: true, fullWidth: fullWidth, action: onRetry)
+                    faceButton(copy.retryButton, prominent: true, action: onRetry)
+                }
+            }
+        case .transcript:
+            if let onSkipTranscript {
+                HStack {
+                    Spacer()
+                    quietButton(copy.skipButton, action: onSkipTranscript)
                 }
             }
         default:
@@ -169,29 +159,21 @@ struct FaceView: View {
         }
     }
 
-    private var idleContent: some View {
-        VStack(spacing: 12) {
-            Text("yx")
-                .font(Theme.display(72))
-                .tracking(-2)
-            if let prompt = copy.idlePrompt {
-                label(prompt).opacity(0.6)
+    /// Primary line with its translation directly beneath, both centred on the same axis.
+    private func copyBlock(_ text: String, secondary: String?) -> some View {
+        VStack(spacing: 6) {
+            Text(text)
+                .font(Theme.body(22))
+                .multilineTextAlignment(.center)
+            if let secondary {
+                Text(secondary)
+                    .font(Theme.body(15))
+                    .multilineTextAlignment(.center)
+                    .opacity(0.55)
             }
         }
-    }
-
-    private func stacked<Hero: View>(
-        title: String,
-        subtitle: String?,
-        @ViewBuilder hero: () -> Hero
-    ) -> some View {
-        VStack(spacing: 18) {
-            label(title)
-            hero()
-            if let subtitle {
-                Text(subtitle).font(Theme.body(20)).opacity(0.75)
-            }
-        }
+        .frame(maxWidth: 300)
+        .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Pieces
@@ -205,6 +187,7 @@ struct FaceView: View {
             if let secondary {
                 Text(secondary)
                     .font(Theme.body(15))
+                    .multilineTextAlignment(.center)
                     .opacity(0.55)
             }
         }
@@ -217,26 +200,21 @@ struct FaceView: View {
             .textCase(.uppercase)
     }
 
-    private func faceButton(
-        _ title: String,
-        prominent: Bool,
-        fullWidth: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
+    /// Full-width capsule; two of them in an `HStack` split the width evenly.
+    private func faceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(Theme.label(18))
-                .padding(.horizontal, 36)
+                .padding(.horizontal, 24)
                 .padding(.vertical, 16)
-                .frame(minWidth: 140)
-                .frame(maxWidth: fullWidth ? .infinity : nil)
+                .frame(maxWidth: .infinity)
                 .background(Capsule().fill(prominent ? colors.buttonFill : colors.card))
                 .foregroundStyle(prominent ? colors.buttonText : colors.foreground)
         }
         .buttonStyle(.plain)
     }
 
-    /// Small, low-emphasis button (End).
+    /// Small, low-emphasis button (Skip on the translated line).
     private func quietButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -249,19 +227,23 @@ struct FaceView: View {
         .buttonStyle(.plain)
     }
 
-    /// Big "3, 2, 1". Each new value pops via `PhaseAnimator`.
-    @ViewBuilder
+    /// Big "3, 2, 1". Each digit fades out exactly where it stood (no slide); the next fades in with a
+    /// slight settle. The fixed frame keeps every digit on the same centre.
     private func countdownDigit(_ value: Int?) -> some View {
-        PhaseAnimator(DigitPop.allCases, trigger: value) { pop in
-            Text(value.map { String($0) } ?? "")
-                .font(Theme.display(132))
-                .monospacedDigit()
-                .contentTransition(.numericText(countsDown: true))
-                .scaleEffect(pop.scale)
-                .frame(height: 140)
-        } animation: { pop in
-            pop.animation
+        ZStack {
+            if let value {
+                Text(String(value))
+                    .font(Theme.display(132))
+                    .monospacedDigit()
+                    .id(value)
+                    .transition(.asymmetric(
+                        insertion: .opacity.combined(with: .scale(scale: 0.92)),
+                        removal: .opacity
+                    ))
+            }
         }
+        .frame(width: 160, height: 140)
+        .animation(.easeOut(duration: 0.25), value: value)
     }
 
     private var micIndicator: some View {
@@ -302,26 +284,6 @@ struct FaceView: View {
         .background(card)
     }
 
-    /// Previous line, small, at the top of the face.
-    private func pinnedStrip(_ pinned: TranscriptLine) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(speakerLabel(for: pinned))
-                .font(Theme.label(11))
-                .tracking(2)
-                .textCase(.uppercase)
-                .opacity(0.55)
-            Text(pinned.text(for: side))
-                .font(Theme.body(17))
-                .lineLimit(2)
-                .truncationMode(.tail)
-                .opacity(0.85)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(colors.card))
-    }
-
     private func speakerLabel(for line: TranscriptLine?) -> String {
         line?.speaker == side ? copy.you : copy.them
     }
@@ -341,27 +303,6 @@ struct FaceView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(Capsule().fill(colors.card))
-    }
-}
-
-// MARK: - Countdown pop phases
-
-private enum DigitPop: CaseIterable {
-    case rest
-    case pop
-
-    var scale: CGFloat {
-        switch self {
-        case .rest: return 1
-        case .pop: return 1.22
-        }
-    }
-
-    var animation: Animation {
-        switch self {
-        case .rest: return .spring(duration: 0.4, bounce: 0.35)
-        case .pop: return .spring(duration: 0.16)
-        }
     }
 }
 
@@ -394,15 +335,14 @@ extension AnyTransition {
 /// Side 2 is standard written Chinese (書面語), Traditional characters, Hong Kong usage.
 /// TODO(localization): move to a string catalog once there is more than one language pair.
 private struct FaceCopy {
-    let idlePrompt: String?
+    let hello: String
+    let helloSecondary: String?
     let greeting: String
     let greetingSecondary: String?
     let ready: String
     let readySecondary: String?
     let speakNow: String
     let speakNowSecondary: String?
-    let startButton: String
-    let endButton: String
     let doneButton: String
     let doneHint: String
     let listening: String
@@ -425,17 +365,16 @@ private struct FaceCopy {
         switch side {
         case .side1:
             return FaceCopy(
-                idlePrompt: "Tap Start to begin",
-                greeting: "Hello",
-                greetingSecondary: "You go first",
+                hello: "Hello",
+                helloSecondary: nil,
+                greeting: "You will be speaking first",
+                greetingSecondary: nil,
                 ready: "Ready",
                 readySecondary: nil,
                 speakNow: "Speak now",
                 speakNowSecondary: nil,
-                startButton: "Start",
-                endButton: "End",
                 doneButton: "Done",
-                doneHint: "Tap Done when you've finished",
+                doneHint: "Tap Done when you've finished.",
                 listening: "Listening…",
                 listeningSecondary: "They're speaking",
                 translating: "Translating…",
@@ -454,15 +393,14 @@ private struct FaceCopy {
             )
         case .side2:
             return FaceCopy(
-                idlePrompt: nil,
-                greeting: "你好",
-                greetingSecondary: "Hello",
+                hello: "你好",
+                helloSecondary: nil,
+                greeting: "請稍候，稍後輪到你",
+                greetingSecondary: "One moment, you will be speaking second",
                 ready: "準備",
                 readySecondary: "Ready",
                 speakNow: "請說話",
                 speakNowSecondary: "Speak now",
-                startButton: "開始",
-                endButton: "結束",
                 doneButton: "完成",
                 doneHint: "說完請按「完成」",
                 listening: "對方正在說話…",
@@ -527,7 +465,6 @@ private struct FacePreview: View {
     let phase: FacePhase
     var isActive = false
     var countdown: Int? = nil
-    var pinned = false
     @Namespace private var namespace
 
     var body: some View {
@@ -537,12 +474,10 @@ private struct FacePreview: View {
             isActive: isActive,
             countdown: countdown,
             line: MockExchange.sample[0].side1,
-            pinnedLine: pinned ? MockExchange.sample[0].side2 : nil,
-            onStart: side == .side1 ? {} : nil,
-            onEnd: side == .side1 ? {} : nil,
             onDone: {},
             onRetry: {},
             onSkip: {},
+            onSkipTranscript: side == .side1 ? {} : nil,
             namespace: namespace
         )
         .frame(height: 340)
@@ -555,11 +490,11 @@ private struct FacePreview: View {
             FacePreview(side: .side1, phase: .idle)
             FacePreview(side: .side1, phase: .greeting, countdown: 3)
             FacePreview(side: .side1, phase: .recording, isActive: true)
-            FacePreview(side: .side1, phase: .translating, isActive: true, pinned: true)
+            FacePreview(side: .side1, phase: .translating, isActive: true)
             FacePreview(side: .side1, phase: .transcript, isActive: true)
-            FacePreview(side: .side1, phase: .listening, pinned: true)
-            FacePreview(side: .side1, phase: .wait, pinned: true)
-            FacePreview(side: .side1, phase: .error, isActive: true, pinned: true)
+            FacePreview(side: .side1, phase: .listening)
+            FacePreview(side: .side1, phase: .wait)
+            FacePreview(side: .side1, phase: .error, isActive: true)
             FacePreview(side: .side1, phase: .ending)
         }
     }
@@ -571,11 +506,11 @@ private struct FacePreview: View {
             FacePreview(side: .side2, phase: .idle)
             FacePreview(side: .side2, phase: .greeting, countdown: 2)
             FacePreview(side: .side2, phase: .listening)
-            FacePreview(side: .side2, phase: .wait, pinned: true)
-            FacePreview(side: .side2, phase: .countdown, isActive: true, countdown: 1, pinned: true)
-            FacePreview(side: .side2, phase: .recording, isActive: true, pinned: true)
+            FacePreview(side: .side2, phase: .wait)
+            FacePreview(side: .side2, phase: .countdown, isActive: true, countdown: 1)
+            FacePreview(side: .side2, phase: .recording, isActive: true)
             FacePreview(side: .side2, phase: .transcript, isActive: true)
-            FacePreview(side: .side2, phase: .error, isActive: true, pinned: true)
+            FacePreview(side: .side2, phase: .error, isActive: true)
             FacePreview(side: .side2, phase: .errorOther)
             FacePreview(side: .side2, phase: .ending)
         }
