@@ -10,7 +10,8 @@ import Foundation
 struct OpenAITranslationService: TranslationService {
     let apiKey: String
     /// Any chat model that accepts `input_audio`. Overridable with `OPENAI_MODEL` in `Secrets.plist`.
-    var model = "gpt-4o-audio-preview"
+    /// (`gpt-4o-audio-preview` was shut down in May 2026; `gpt-audio-1.5` is its listed replacement.)
+    var model = "gpt-audio-1.5"
     var endpoint = URL(string: "https://api.openai.com/v1/chat/completions")!
     var timeout: TimeInterval = 30
 
