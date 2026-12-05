@@ -95,7 +95,7 @@ struct FaceView: View {
                     headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
                     if onDone != nil {
                         Text(copy.doneHint)
-                            .font(Theme.body(15))
+                            .font(Theme.body(secondarySize))
                             .multilineTextAlignment(.center)
                             .opacity(0.6)
                     }
@@ -176,11 +176,11 @@ struct FaceView: View {
     private func copyBlock(_ text: String, secondary: String?) -> some View {
         VStack(spacing: 6) {
             Text(text)
-                .font(Theme.body(22))
+                .font(Theme.body(copySize))
                 .multilineTextAlignment(.center)
             if let secondary {
                 Text(secondary)
-                    .font(Theme.body(15))
+                    .font(Theme.body(secondarySize))
                     .multilineTextAlignment(.center)
                     .opacity(0.55)
             }
@@ -199,12 +199,16 @@ struct FaceView: View {
                 .multilineTextAlignment(.center)
             if let secondary {
                 Text(secondary)
-                    .font(Theme.body(15))
+                    .font(Theme.body(secondarySize))
                     .multilineTextAlignment(.center)
                     .opacity(0.55)
             }
         }
     }
+
+    /// Side 2 carries no English, so its lines get the room the translation used to take.
+    private var copySize: CGFloat { side == .side2 ? 26 : 22 }
+    private var secondarySize: CGFloat { side == .side2 ? 18 : 15 }
 
     private func label(_ text: String) -> some View {
         Text(text)
@@ -379,7 +383,8 @@ extension AnyTransition {
 
 /// Strings per face, in that face's language. Vocabulary follows iOS system strings
 /// (English and Apple's Hong Kong Chinese localization) so the words are ones people already know.
-/// Side 2 is standard written Chinese (書面語), Traditional characters, Hong Kong usage.
+/// Side 2 is standard written Chinese (書面語), Traditional characters, Hong Kong usage, and carries
+/// no English: the person across the table does not need it.
 /// TODO(localization): move to a string catalog once there is more than one language pair.
 private struct FaceCopy {
     let hello: String
@@ -444,21 +449,21 @@ private struct FaceCopy {
             return FaceCopy(
                 hello: "你好!",
                 greeting: "請稍候，稍後輪到你",
-                greetingSecondary: "One moment, you will be speaking second",
+                greetingSecondary: nil,
                 ready: "準備",
-                readySecondary: "Ready",
+                readySecondary: nil,
                 speakNow: "請說話",
-                speakNowSecondary: "Speak now",
+                speakNowSecondary: nil,
                 doneButton: "完成",
                 doneHint: "說完請按「完成」",
                 listening: "對方正在說話…",
-                listeningSecondary: "They're speaking",
+                listeningSecondary: nil,
                 translating: "正在翻譯…",
                 wait: "正在翻譯…",
                 waitSecondary: "請稍候",
                 oneMoment: "請稍候…",
                 error: "聽不清楚",
-                errorSecondary: "Couldn't hear that",
+                errorSecondary: nil,
                 serviceError: "未能翻譯",
                 serviceErrorSecondary: "請檢查網絡連線後重試",
                 retryButton: "重試",
@@ -467,7 +472,7 @@ private struct FaceCopy {
                 them: "對方",
                 turn: "輪到你",
                 thanks: "謝謝",
-                thanksSecondary: "Thank you"
+                thanksSecondary: nil
             )
         }
     }
