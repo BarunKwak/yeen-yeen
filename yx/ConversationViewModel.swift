@@ -37,8 +37,8 @@ struct MockExchange {
     ]
 }
 
-/// How long the current state will last on its own, so views can draw an ambient countdown (the seam die)
-/// without the model ticking. Views compute progress from `start` and the wall clock.
+/// How long the current state will last on its own, so views can draw an ambient countdown without
+/// the model ticking. Views compute progress from `start` and the wall clock.
 struct PhaseTimer: Equatable {
     let start: Date
     /// Total length in seconds, already scaled by the model's `timeScale`.
@@ -84,6 +84,9 @@ final class ConversationViewModel {
 
     /// Live microphone level, 0…1, while a recording state is active; 0 otherwise.
     private(set) var inputLevel: Double = 0
+
+    /// Where `resume()` goes; set by `pause()`, cleared on resume or end.
+    private(set) var resumeState: ConversationState?
 
     /// When `false`, states never advance on their own; use `advance()` (debug button). The pipeline
     /// still runs and parks its result until `advance()` is tapped.
@@ -168,16 +171,38 @@ final class ConversationViewModel {
         advance()
     }
 
-    /// End the conversation right now, from any running state.
+    /// Freeze the conversation (Pause tile). The recorder stops and that audio is dropped, any
+    /// round trip is cancelled, timers stop. Play picks up at `state.resumeTarget`.
+    func pause() {
+        guard state.isConversationRunning, let target = state.resumeTarget else { return }
+        resumeState = target
+        enter(.paused)
+    }
+
+    /// Continue after `pause()` (Play tile): the interrupted turn restarts from its recording step, or
+    /// the conversation moves on if a translated line was already up.
+    func resume() {
+        guard state == .paused else { return }
+        let target = resumeState ?? .recordingSide1
+        resumeState = nil
+        enter(target)
+    }
+
+    /// End the conversation right now, from any running or paused state.
     func end() {
         guard state.isConversationRunning else { return }
+        resumeState = nil
         enter(.ending)
     }
 
     /// Move to the next state immediately, cancelling any running timer or pipeline call. Used by
-    /// the debug button and by the pipeline when a turn comes back.
+    /// the debug button and by the pipeline when a turn comes back. While paused it resumes.
     func advance() {
-        enter(state.next)
+        if state == .paused {
+            resume()
+        } else {
+            enter(state.next)
+        }
     }
 
     /// The current processing step failed (network, no speech, bad response). Also the debug button.
@@ -250,6 +275,10 @@ final class ConversationViewModel {
             currentLine = nil
         case .ending:
             // TODO(summary): kick off the summary request over `history` here.
+            currentLine = nil
+        case .paused:
+            // Whatever was being recorded when Pause was tapped is not sent anywhere.
+            lastAudio = nil
             currentLine = nil
         }
     }
@@ -335,17 +364,7 @@ final class ConversationViewModel {
             }
 
             guard autoAdvances, let delay = enteredState.autoAdvanceDelay else { return }
-            if enteredState.isShowingTranscript {
-                // Soft tick on each face of the die (5, 4, 3, 2, 1) while the translated line is up.
-                let whole = Int(delay.seconds)
-                for _ in 1..<max(1, whole) {
-                    try await sleep(.seconds(1))
-                    sounds.play(.tick)
-                }
-                try await sleep(delay - .seconds(max(0, whole - 1)))
-            } else {
-                try await sleep(delay)
-            }
+            try await sleep(delay)
             guard !Task.isCancelled, state == enteredState else { return }
             advance()
         } catch {

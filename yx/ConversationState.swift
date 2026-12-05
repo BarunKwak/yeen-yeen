@@ -41,6 +41,8 @@ enum FacePhase: Hashable {
     case errorOther
     /// Conversation is wrapping up.
     case ending
+    /// The conversation is frozen; side 1 can resume (Play tile) or end it (End Convo).
+    case paused
 }
 
 /// One utterance in the conversation, in both languages.
@@ -70,8 +72,9 @@ struct TranscriptLine: Identifiable, Equatable {
 
 /// The explicit conversation state machine. All transitions live in `next`, `retry` and `end`.
 ///
-/// The loop runs until side 1 taps END. Recording states end when that side taps DONE (or hits the
-/// time cap); processing states end when the transcription + translation round trip returns.
+/// The loop runs until side 1 pauses it and taps END CONVO. Recording states end when that side taps
+/// DONE (or hits the time cap); processing states end when the transcription + translation round trip
+/// returns. `paused` freezes any running state; `resumeTarget` says where Play picks up.
 enum ConversationState: String, CaseIterable, Identifiable {
     case idle
     case intro
@@ -86,6 +89,8 @@ enum ConversationState: String, CaseIterable, Identifiable {
     /// Side 2's message couldn't be transcribed or translated.
     case failedSide2
     case ending
+    /// Frozen by the Pause tile. Nothing runs; Play re-enters `resumeTarget`, End Convo goes to `ending`.
+    case paused
 
     var id: String { rawValue }
 
@@ -105,6 +110,20 @@ enum ConversationState: String, CaseIterable, Identifiable {
         case .failedSide1: return .recordingSide2
         case .failedSide2: return .recordingSide1
         case .ending: return .idle
+        // Fallback only; `ConversationViewModel.resume()` uses the state that was paused.
+        case .paused: return .recordingSide1
+        }
+    }
+
+    /// Where Play picks up after pausing in this state. A turn that was interrupted (countdown,
+    /// recording, processing, failed) restarts from its recording step; a translated line that was
+    /// already up is in the history, so the conversation moves on to the next speaker.
+    var resumeTarget: ConversationState? {
+        switch self {
+        case .idle, .ending, .paused: return nil
+        case .intro, .recordingSide1, .processingSide1, .failedSide1: return .recordingSide1
+        case .recordingSide2, .processingSide2, .failedSide2: return .recordingSide2
+        case .showingTranscriptSide1, .showingTranscriptSide2: return next
         }
     }
 
@@ -151,6 +170,7 @@ enum ConversationState: String, CaseIterable, Identifiable {
         case .showingTranscriptSide1, .showingTranscriptSide2: return .seconds(5)
         case .failedSide1, .failedSide2: return nil
         case .ending: return .milliseconds(3500)
+        case .paused: return nil
         }
     }
 
@@ -161,7 +181,7 @@ enum ConversationState: String, CaseIterable, Identifiable {
         switch self {
         case .recordingSide1, .processingSide1, .showingTranscriptSide1, .failedSide1: return .side1
         case .recordingSide2, .processingSide2, .showingTranscriptSide2, .failedSide2: return .side2
-        case .idle, .intro, .ending: return nil
+        case .idle, .intro, .ending, .paused: return nil
         }
     }
 
@@ -181,6 +201,11 @@ enum ConversationState: String, CaseIterable, Identifiable {
         self == .failedSide1 || self == .failedSide2
     }
 
+    var isPaused: Bool {
+        self == .paused
+    }
+
+    /// A conversation exists (paused counts: it can still be ended).
     var isConversationRunning: Bool {
         self != .idle && self != .ending
     }
@@ -212,6 +237,8 @@ enum ConversationState: String, CaseIterable, Identifiable {
             return side == .side2 ? .error : .errorOther
         case .ending:
             return .ending
+        case .paused:
+            return .paused
         }
     }
 
@@ -229,6 +256,7 @@ enum ConversationState: String, CaseIterable, Identifiable {
         case .failedSide1: return "fail S1"
         case .failedSide2: return "fail S2"
         case .ending: return "ending"
+        case .paused: return "paused"
         }
     }
 }
