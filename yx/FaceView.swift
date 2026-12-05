@@ -143,7 +143,8 @@ struct FaceView: View {
     // MARK: Bottom action bar
 
     /// The turn's call to action spans the face's far edge, nearest that person's hand.
-    /// Done is the only primary button; Skip and Retry split the width; Skip (transcript) is quiet.
+    /// Done and Retry are primary; Skip is secondary. Skip and Retry split the width on an error, and
+    /// every other button runs the full width.
     @ViewBuilder
     private var actionBar: some View {
         switch phase {
@@ -162,10 +163,7 @@ struct FaceView: View {
             }
         case .transcript:
             if let onSkipTranscript {
-                HStack {
-                    Spacer()
-                    quietButton(copy.skipButton, action: onSkipTranscript)
-                }
+                faceButton(copy.skipButton, prominent: false, action: onSkipTranscript)
             }
         default:
             EmptyView()
@@ -217,29 +215,21 @@ struct FaceView: View {
             .textCase(.uppercase)
     }
 
-    /// Full-width capsule; two of them in an `HStack` split the width evenly.
+    /// Full-width button, Nunito Bold 18, 8 pt corners; two of them in an `HStack` split the width
+    /// evenly. Primary and secondary fills follow the Figma `Button` sheet (see `FaceColors`).
     private func faceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(Theme.label(18))
+                .font(Theme.button(18))
+                .lineLimit(1)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
                 .frame(maxWidth: .infinity)
-                .background(Capsule().fill(prominent ? colors.buttonFill : colors.card))
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(prominent ? colors.buttonFill : colors.card)
+                )
                 .foregroundStyle(prominent ? colors.buttonText : colors.foreground)
-        }
-        .buttonStyle(.plain)
-    }
-
-    /// Small, low-emphasis button (Skip on the translated line).
-    private func quietButton(_ title: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title)
-                .font(Theme.label(14))
-                .padding(.horizontal, 18)
-                .padding(.vertical, 10)
-                .background(Capsule().stroke(colors.foreground.opacity(0.3), lineWidth: 1))
-                .foregroundStyle(colors.foreground.opacity(0.7))
         }
         .buttonStyle(.plain)
     }
@@ -497,7 +487,7 @@ private struct FaceColors {
                 foreground: Theme.ink,
                 accent: Theme.red,
                 card: Theme.green.opacity(0.08),
-                buttonFill: Theme.green,
+                buttonFill: Theme.red,
                 buttonText: Theme.cream
             )
         case .side2:

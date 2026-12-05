@@ -1,4 +1,6 @@
+import CoreText
 import SwiftUI
+import UIKit
 
 /// Single place for colors, type and shape. Everything here is a placeholder until the design is final;
 /// swap the values below and the whole app follows.
@@ -62,6 +64,30 @@ struct Theme {
             return .custom(family, size: size)
         }
         return .system(size: size, weight: .bold, design: .rounded)
+    }
+
+    /// Button labels: Nunito Bold, the Figma `Button 18` style. Nunito ships as a variable font in
+    /// `yx/Fonts` (SIL Open Font License, see `OFL.txt` there) and is registered at launch by
+    /// `registerFonts()`; the weight is set on its `wght` axis. Falls back to the rounded system font if
+    /// the file is missing. Nunito has no Chinese glyphs, so side 2's labels fall through to the system
+    /// Chinese font, as the Figma file does with Noto Sans HK.
+    static func button(_ size: CGFloat) -> Font {
+        guard !UIFont.fontNames(forFamilyName: "Nunito").isEmpty else {
+            return .system(size: size, weight: .bold, design: .rounded)
+        }
+        let weightAxis: NSNumber = 0x7767_6874 // 'wght'
+        let descriptor = UIFontDescriptor(fontAttributes: [
+            .family: "Nunito",
+            UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: 700 as NSNumber],
+        ])
+        return Font(UIFont(descriptor: descriptor, size: size) as CTFont)
+    }
+
+    /// Registers the bundled fonts for this process; call once at launch, before any view builds.
+    static func registerFonts() {
+        for url in Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? [] {
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
     }
 
     // MARK: Shape & spacing

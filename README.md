@@ -77,7 +77,11 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   Rotate the simulator with ⌘← / ⌘→ to see it. The faces paint edge to edge; `FaceInsets` maps the
   safe-area insets through that rotation so each face keeps its buttons clear of the Dynamic Island
   and home indicator.
-- `Theme` holds placeholder colors/fonts. `LottieView` fails soft until real assets are added.
+- `Theme` holds placeholder colors/fonts. Button labels use Nunito Bold (`Theme.button`), bundled as a
+  variable font in `yx/Fonts` (SIL OFL) and registered at launch in `YXApp`; everything else is still
+  the rounded system font. Face buttons (Done, Skip, Retry) are full width with 8 pt corners and the
+  fills from the Figma `Buttons` sheet: red / cream for primary on cream, cream / green for primary on
+  green, green 8% / cream 12% for secondary. `LottieView` fails soft until real assets are added.
   `SoundPlayer` synthesizes plain stand-in cues (ticks, beeps, noise bursts) for any cue without a
   bundled file; drop in real files named after `SoundPlayer.Cue` and they take over.
 - `SpeechRecorder` meters the microphone while recording; the bars under the mic follow the level and
