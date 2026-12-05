@@ -34,19 +34,28 @@ struct FaceView: View {
 
     /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
     private let actionBarHeight: CGFloat = 58
-    /// Content keeps at least this much clear of the seam tile and of the action bar.
+    /// Content keeps at least this much clear of the action bar.
     private let contentGutter: CGFloat = 20
-    /// Half the 100 pt seam tile sits on this face; content starts a gutter below it.
-    private var seamClearance: CGFloat { 50 + contentGutter }
+    /// Where the content starts on every running phase, measured from the hairline: 50 pt of seam
+    /// tile plus 50 pt of air. Fixed, so headlines, cards and digits all begin on the same line on
+    /// both faces instead of settling wherever centring puts them.
+    private let contentTop: CGFloat = 100
+    /// Idle and ending have no seam tile to line up with (the GO tile is taller) and no buttons, so
+    /// their single headline is centred instead.
+    private var anchorsContentToTop: Bool { phase != .idle && phase != .ending }
     /// Each face is exactly half the screen, so recording (the tallest phase) is budgeted to fit under
-    /// the island inset: seam 70 + headline and mic card ~190 + gutter 20 + bar 58 + 12 + 59 ≈ 409.
+    /// the island inset: top 100 + headline ~50 + 16 + mic card ~114 + gutter 20 + bar 58 + 12 + 59 ≈ 429.
 
     var body: some View {
         ZStack {
             colors.background
 
             VStack(spacing: 0) {
-                Spacer(minLength: seamClearance)
+                if anchorsContentToTop {
+                    Color.clear.frame(height: contentTop)
+                } else {
+                    Spacer(minLength: contentTop)
+                }
                 content
                     .padding(.horizontal, Theme.facePadding + inset.horizontal)
                     .transition(.flip)
@@ -94,14 +103,14 @@ struct FaceView: View {
                 copyBlock(copy.ready, secondary: copy.readySecondary)
             }
         case .recording:
-            VStack(spacing: 20) {
+            VStack(spacing: 16) {
                 headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
                 micIndicator
             }
         case .listening:
             VStack(spacing: 18) {
                 Image(systemName: "ear")
-                    .font(.system(size: 72, weight: .semibold))
+                    .font(.system(size: 56, weight: .semibold))
                     .symbolEffect(.pulse, isActive: true)
                 headline(copy.listening, secondary: copy.listeningSecondary, size: 36)
             }
@@ -202,7 +211,8 @@ struct FaceView: View {
 
     /// Side 2 carries no English, so its lines get the room the translation used to take.
     private var copySize: CGFloat { side == .side2 ? 26 : 22 }
-    private var secondarySize: CGFloat { side == .side2 ? 18 : 15 }
+    /// Every secondary line ("They're speaking", 請稍候, …) shares this size on a face.
+    private var secondarySize: CGFloat { side == .side2 ? 27 : 22 }
 
     private func label(_ text: String) -> some View {
         Text(text)
@@ -251,16 +261,16 @@ struct FaceView: View {
     }
 
     private var micIndicator: some View {
+        // The mic itself stays still and solid; the level bars underneath are the live part.
         VStack(spacing: 10) {
             Image(systemName: "mic.fill")
-                .font(.system(size: 48, weight: .bold))
+                .font(.system(size: 42, weight: .bold))
                 .foregroundStyle(colors.micIcon)
-                .symbolEffect(.pulse, isActive: true)
             LevelBars(level: inputLevel, color: colors.micIcon)
                 .frame(height: 24)
         }
         .padding(.horizontal, 24)
-        .padding(.vertical, 18)
+        .padding(.vertical, 16)
         .background(card(fill: colors.micCard))
     }
 
