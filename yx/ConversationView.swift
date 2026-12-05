@@ -11,6 +11,8 @@ struct ConversationView: View {
     @State private var model: ConversationViewModel
     @State private var deviceRotation: Angle = .zero
     @State private var byePlatesShown = false
+    /// How far each Bye plate moves from the middle of its face towards the hairline.
+    private static let byeTowardSeam: CGFloat = 70
     @Namespace private var namespace
 
     private let orientationChanges = NotificationCenter.default
@@ -122,18 +124,23 @@ struct ConversationView: View {
         .animation(.easeInOut(duration: 0.25), value: model.state == .paused)
     }
 
-    /// One Bye plate per face, centred in its half like the idle hello (side 2's rotated with its
-    /// face). They fade and scale in a beat after the ripple starts, so they land as the wave passes
-    /// the middle of each face.
+    /// One Bye plate per face, rotated with its face for side 2. Each sits `byeTowardSeam` closer to
+    /// the hairline than the middle of its half, so the pair reads as one farewell rather than two
+    /// far-apart labels. They fade and scale in a beat after the ripple starts.
     private func byePlates(faceHeight: CGFloat, insets: FaceInsets) -> some View {
-        VStack(spacing: 0) {
+        // In each face's own (upright) space the seam is at the top, so a bottom padding of twice the
+        // shift moves the centred plate up by the shift.
+        let towardSeam = 2 * Self.byeTowardSeam
+        return VStack(spacing: 0) {
             ByeTile(text: FaceCopy.forSide(.side2).bye) { model.reset() }
                 .padding(.horizontal, Theme.facePadding + insets.side2.horizontal)
+                .padding(.bottom, towardSeam)
                 .frame(height: faceHeight)
                 .rotationEffect(.degrees(180))
             Color.clear.frame(height: 1)
             ByeTile(text: FaceCopy.forSide(.side1).bye) { model.reset() }
                 .padding(.horizontal, Theme.facePadding + insets.side1.horizontal)
+                .padding(.bottom, towardSeam)
                 .frame(height: faceHeight)
         }
         .opacity(byePlatesShown ? 1 : 0)

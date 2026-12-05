@@ -72,7 +72,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   drawn natively in one `Canvas`) ripples in from the screen's physical top-left to the bottom-right,
   one diagonal of tiles every 55 ms, and stays. Over it, **Bye!** on side 1 and **拜拜!** on side 2 in
   the foundation red, each on a foundation-cream plate cut like the GO tile (20 pt corners, its two
-  drop shadows), centred in its face; once landed, each plate rocks 5° and springs back like the seam
+  drop shadows), 70 pt closer to the hairline than the middle of its face; once landed, each plate rocks 5° and springs back like the seam
   tile between counts, every couple of seconds, alternating sides. Tapping either plate goes straight
   back to idle; left alone it goes after 10 s.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round
