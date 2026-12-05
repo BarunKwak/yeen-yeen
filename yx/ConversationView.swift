@@ -89,6 +89,8 @@ struct ConversationView: View {
             // Centred in the ZStack, which puts it exactly on the hairline: half on each face.
             SeamButton(
                 state: model.state,
+                countdown: model.countdown,
+                timer: model.phaseTimer,
                 onBegin: { model.start() },
                 onPause: { model.pause() },
                 onResume: { model.resume() }

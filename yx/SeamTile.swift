@@ -6,9 +6,10 @@ import SwiftUI
 ///
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
 /// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
-/// file yet.
+/// file yet. `pips(n)` turns the tile into a die face (1–6, ink pips on the same tile) for the short
+/// counts; the patterns are symmetric under a half turn, so both seats read the same number.
 struct SeamTile: View {
-    enum Glyph: Equatable { case pause, play }
+    enum Glyph: Equatable { case pause, play, pips(Int) }
 
     let glyph: Glyph
     let action: () -> Void
@@ -33,7 +34,15 @@ struct SeamTile: View {
         }
         .buttonStyle(TilePressStyle())
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
-        .accessibilityLabel(Text(glyph == .pause ? "Pause conversation" : "Resume conversation"))
+        .accessibilityLabel(Text(accessibilityLabel))
+    }
+
+    private var accessibilityLabel: String {
+        switch glyph {
+        case .pause: return "Pause conversation"
+        case .play: return "Resume conversation"
+        case .pips(let n): return "Pause conversation, \(n) second\(n == 1 ? "" : "s") left"
+        }
     }
 
     private var face: some View {
@@ -55,6 +64,11 @@ struct SeamTile: View {
                         .transition(.opacity)
                 case .play:
                     playTriangle
+                        .transition(.opacity)
+                case .pips(let n):
+                    // A new identity per face so each count crossfades like pause ↔ play does.
+                    pips(n)
+                        .id(n)
                         .transition(.opacity)
                 }
             }
@@ -79,6 +93,38 @@ struct SeamTile: View {
         RoundedTriangle(radius: 7)
             .fill(Theme.ink)
             .frame(width: playSize, height: playSize)
+    }
+
+    /// Die pips on a 3 × 3 grid centred in the tile: 12 pt ink dots, 17 pt apart, so a full face spans
+    /// 46 pt, about the footprint of the pause bars and the play triangle.
+    private func pips(_ n: Int) -> some View {
+        let dot: CGFloat = 12
+        let step: CGFloat = 17
+        let points = Self.pipLayout(n)
+        return ZStack {
+            ForEach(points.indices, id: \.self) { index in
+                Circle()
+                    .fill(Theme.ink)
+                    .frame(width: dot, height: dot)
+                    .offset(x: points[index].x * step, y: points[index].y * step)
+            }
+        }
+    }
+
+    /// Pip positions in grid units; every pattern is unchanged by a half turn.
+    private static func pipLayout(_ n: Int) -> [CGPoint] {
+        let tl = CGPoint(x: -1, y: -1), tr = CGPoint(x: 1, y: -1)
+        let bl = CGPoint(x: -1, y: 1), br = CGPoint(x: 1, y: 1)
+        let ml = CGPoint(x: -1, y: 0), mr = CGPoint(x: 1, y: 0)
+        let c = CGPoint.zero
+        switch max(1, min(n, 6)) {
+        case 1: return [c]
+        case 2: return [tl, br]
+        case 3: return [tl, c, br]
+        case 4: return [tl, tr, bl, br]
+        case 5: return [tl, tr, c, bl, br]
+        default: return [tl, ml, bl, tr, mr, br]
+        }
     }
 
     private var shape: RoundedRectangle {
@@ -126,10 +172,17 @@ struct TilePressStyle: ButtonStyle {
     }
 }
 
-#Preview("Pause and Play on the seam") {
-    HStack(spacing: 40) {
-        SeamTile(glyph: .pause, action: {})
-        SeamTile(glyph: .play, action: {})
+#Preview("Pause, Play and die faces on the seam") {
+    VStack(spacing: 24) {
+        HStack(spacing: 40) {
+            SeamTile(glyph: .pause, action: {})
+            SeamTile(glyph: .play, action: {})
+        }
+        HStack(spacing: 8) {
+            ForEach([5, 4, 3, 2, 1], id: \.self) { n in
+                SeamTile(glyph: .pips(n), action: {})
+            }
+        }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background {

@@ -11,7 +11,7 @@ import Foundation
 ///   - pong.caf           a tile being claimed: recording starts
 ///   - clack.caf          a tile placed on the table: transcript appears
 ///   - countdownBeep.caf  one tick of the "3, 2, 1" countdown
-///   - tick.caf           soft tick (unused since the seam die went; kept for a future countdown)
+///   - tick.caf           soft click, once per face while the seam die counts 5, 4, 3, 2, 1
 ///
 /// TODO(audio): drop the real files in. No code changes needed as long as the names match `Cue.rawValue`.
 final class SoundPlayer {

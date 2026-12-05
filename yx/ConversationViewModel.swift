@@ -381,7 +381,19 @@ final class ConversationViewModel {
             }
 
             guard autoAdvances, let delay = enteredState.autoAdvanceDelay else { return }
-            try await sleep(delay)
+            if enteredState.isShowingTranscript {
+                // One click per face of the seam die (5, 4, 3, 2, 1) while the translated line is up;
+                // the tile reads the same clock through `phaseTimer`.
+                let whole = max(1, Int(delay.seconds))
+                sounds.play(.tick)
+                for _ in 1..<whole {
+                    try await sleep(.seconds(1))
+                    sounds.play(.tick)
+                }
+                try await sleep(delay - .seconds(whole - 1))
+            } else {
+                try await sleep(delay)
+            }
             guard !Task.isCancelled, state == enteredState else { return }
             advance()
         } catch {
