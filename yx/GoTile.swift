@@ -20,8 +20,7 @@ struct GoTile: View {
     /// How long the tile is in the air before `action` runs.
     private static let liftDelay: Duration = .milliseconds(140)
 
-    static let size = CGSize(width: 150, height: 208)
-    private var size: CGSize { Self.size }
+    private let size = CGSize(width: 150, height: 208)
     private let corner: CGFloat = 20
     private let circle: CGFloat = 60
     private let circleX: CGFloat = 45

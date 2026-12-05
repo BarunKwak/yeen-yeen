@@ -47,10 +47,9 @@ struct FaceView: View {
     /// both faces instead of settling wherever centring puts them.
     private let contentTop: CGFloat = 100
     /// Idle and ending have no seam tile to line up with (the GO tile is taller) and no buttons, so
-    /// their single headline is centred instead: in the room between the GO tile's edge (half of it
-    /// sits on this face) plus the gutter, and the face's outer margin.
+    /// their single headline is centred in the whole face instead: each face is exactly half the
+    /// screen, so Hello! and 你好! mirror each other across the hairline, whatever the insets.
     private var anchorsContentToTop: Bool { phase != .idle && phase != .ending }
-    private var centredContentTop: CGFloat { GoTile.size.height / 2 + contentGutter }
     /// Each face is exactly half the screen, so recording (the tallest phase) is budgeted to fit under
     /// the island inset: top 100 + headline ~50 + 16 + mic card ~114 + gutter 20 + bar 58 + 12 + 59 ≈ 429.
 
@@ -69,9 +68,8 @@ struct FaceView: View {
                             .frame(maxWidth: .infinity, alignment: .top)
                     }
                 } else {
-                    Color.clear.frame(height: centredContentTop)
                     phaseContent(room: nil)
-                        .frame(maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if hasActionButton {
                     Color.clear.frame(height: contentGutter)
@@ -80,7 +78,9 @@ struct FaceView: View {
                         .padding(.horizontal, Theme.buttonMargin + inset.horizontal)
                 }
             }
-            .padding(.bottom, Theme.buttonOuterMargin + inset.outer)
+            // The outer margin keeps buttons off the island / home indicator; a centred headline has
+            // none, and padding it would pull the headline off the face's centre.
+            .padding(.bottom, anchorsContentToTop ? Theme.buttonOuterMargin + inset.outer : 0)
 
             if isActive {
                 turnToken
