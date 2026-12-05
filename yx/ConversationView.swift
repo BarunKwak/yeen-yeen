@@ -23,23 +23,27 @@ struct ConversationView: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let quarterTurned = isQuarterTurn(deviceRotation)
-            let faceSize = quarterTurned
-                ? CGSize(width: proxy.size.height, height: proxy.size.width)
-                : proxy.size
-            let insets = FaceInsets(screen: proxy.safeAreaInsets, rotation: deviceRotation)
+        // Two readers: the outer one respects the safe area, so it is the one that can report the
+        // insets (a reader that ignores the safe area reports zeros). The inner one ignores it, so its
+        // size is the whole screen and the faces paint edge to edge (the web equivalent of
+        // viewport-fit=cover); `FaceInsets` then hands each face the room it must leave clear.
+        GeometryReader { safe in
+            GeometryReader { proxy in
+                let quarterTurned = isQuarterTurn(deviceRotation)
+                let faceSize = quarterTurned
+                    ? CGSize(width: proxy.size.height, height: proxy.size.width)
+                    : proxy.size
+                let insets = FaceInsets(screen: safe.safeAreaInsets, rotation: deviceRotation)
 
-            splitFaces(insets: insets)
-                .frame(width: faceSize.width, height: faceSize.height)
-                .rotationEffect(deviceRotation)
-                .frame(width: proxy.size.width, height: proxy.size.height)
-                .animation(.snappy(duration: 0.25), value: deviceRotation)
+                splitFaces(insets: insets)
+                    .frame(width: faceSize.width, height: faceSize.height)
+                    .rotationEffect(deviceRotation)
+                    .frame(width: proxy.size.width, height: proxy.size.height)
+                    .animation(.snappy(duration: 0.25), value: deviceRotation)
+            }
+            .ignoresSafeArea()
         }
-        .background(Theme.cream)
-        // The faces paint edge to edge (the web equivalent of viewport-fit=cover); `FaceInsets` then
-        // hands each face the inset for its own outer edge so content clears the island and home indicator.
-        .ignoresSafeArea()
+        .background(Theme.cream.ignoresSafeArea())
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear {
@@ -150,7 +154,7 @@ struct ConversationView: View {
                 .background {
                     // The tiles' two Figma shadows (0/4/4/−4 at 5%, 0/16/16/−8 at 10%); negative
                     // spreads are cast from inset copies, as in `SeamTile` / `GoTile`.
-                    let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    let shape = RoundedRectangle(cornerRadius: Theme.buttonCornerRadius, style: .continuous)
                     ZStack {
                         shape.inset(by: 8)
                             .fill(Theme.ink)
@@ -291,7 +295,7 @@ struct ConversationView: View {
 /// of the two remaining insets.
 struct FaceInsets: Equatable {
     struct Edge: Equatable {
-        /// Inset on the face's far edge (away from the seam): home indicator for side 1, island for side 2.
+        /// Inset on the face's far edge (away from the seam); the same on both faces, see `init(screen:rotation:)`.
         var outer: CGFloat
         /// Inset to apply on both long edges of the face.
         var horizontal: CGFloat
@@ -323,9 +327,11 @@ struct FaceInsets: Equatable {
             (outer1, outer2, sideA, sideB) = (screen.bottom, screen.top, screen.leading, screen.trailing)
         }
         let horizontal = max(sideA, sideB)
-        side1 = Edge(outer: outer1, horizontal: horizontal)
-        // Side 2's bar sits at the physical top in portrait; give it a little extra past the island.
-        side2 = Edge(outer: outer2 + (outer2 > 0 ? 8 : 0), horizontal: horizontal)
+        // Both faces clear the larger of the two outer insets (the island's, in portrait), so the two
+        // action bars sit the same distance from their edges and the layout mirrors across the seam.
+        let outer = max(outer1, outer2)
+        side1 = Edge(outer: outer, horizontal: horizontal)
+        side2 = Edge(outer: outer, horizontal: horizontal)
     }
 }
 

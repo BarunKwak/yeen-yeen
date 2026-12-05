@@ -50,8 +50,8 @@ struct FaceView: View {
                 Spacer(minLength: 0)
                 actionBar
                     .frame(height: actionBarHeight)
-                    .padding(.horizontal, Theme.facePadding * 0.6 + inset.horizontal)
-                    .padding(.bottom, Theme.facePadding * 0.5 + inset.outer)
+                    .padding(.horizontal, Theme.buttonMargin + inset.horizontal)
+                    .padding(.bottom, Theme.buttonMargin + inset.outer)
             }
 
             if isActive {
@@ -215,8 +215,9 @@ struct FaceView: View {
             .textCase(.uppercase)
     }
 
-    /// Full-width button, Nunito Bold 18, 8 pt corners; two of them in an `HStack` split the width
-    /// evenly. Primary and secondary fills follow the Figma `Button` sheet (see `FaceColors`).
+    /// Full-width button, Nunito Bold 18, 20 pt corners; two of them in an `HStack` split the width
+    /// evenly. Primary is the foundation green on cream / cream on green; secondary is the Figma
+    /// `Button` sheet's tint (see `FaceColors`).
     private func faceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
@@ -226,7 +227,7 @@ struct FaceView: View {
                 .padding(.vertical, 16)
                 .frame(maxWidth: .infinity)
                 .background(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: Theme.buttonCornerRadius, style: .continuous)
                         .fill(prominent ? colors.buttonFill : colors.card)
                 )
                 .foregroundStyle(prominent ? colors.buttonText : colors.foreground)
@@ -487,7 +488,7 @@ private struct FaceColors {
                 foreground: Theme.ink,
                 accent: Theme.red,
                 card: Theme.green.opacity(0.08),
-                buttonFill: Theme.red,
+                buttonFill: Theme.green,
                 buttonText: Theme.cream
             )
         case .side2:
