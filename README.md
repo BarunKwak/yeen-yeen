@@ -100,7 +100,8 @@ tile and then **End Conversation** → mahjong tile fall → idle. Leave a recor
 60 s. In mock mode the script cycles, so the loop can run as long as you like.
 
 Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,
-**Skip** + **Retry** (略過 / 重試) splitting the width on an error.
+**Skip** + **Retry** (略過 / 重試) splitting the width on an error. Content keeps at least 20 pt clear of
+the seam tile and of those buttons on every face.
 
 Debug controls (Debug builds only) sit top-left on side 1, under the seam: the outlined pill shows the
 current state and skips to the next one without waiting; while processing, a red **fail** pill sends

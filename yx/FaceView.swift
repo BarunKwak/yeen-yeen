@@ -34,13 +34,12 @@ struct FaceView: View {
 
     /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
     private let actionBarHeight: CGFloat = 58
-    /// Room kept clear around the seam so content never sits under the seam tile (50 pt of it is on
-    /// this face) or the start tiles.
-    private let seamClearance: CGFloat = 60
-    /// Least room between the content and the action bar, so the mic card never touches Done.
+    /// Content keeps at least this much clear of the seam tile and of the action bar.
+    private let contentGutter: CGFloat = 20
+    /// Half the 100 pt seam tile sits on this face; content starts a gutter below it.
+    private var seamClearance: CGFloat { 50 + contentGutter }
     /// Each face is exactly half the screen, so recording (the tallest phase) is budgeted to fit under
-    /// the island inset: seam 60 + headline, hint and mic card ~212 + 16 + bar 58 + 12 + 59 ≈ 417.
-    private let contentClearance: CGFloat = 16
+    /// the island inset: seam 70 + headline and mic card ~190 + gutter 20 + bar 58 + 12 + 59 ≈ 409.
 
     var body: some View {
         ZStack {
@@ -52,7 +51,7 @@ struct FaceView: View {
                     .padding(.horizontal, Theme.facePadding + inset.horizontal)
                     .transition(.flip)
                     .id(phase)
-                Spacer(minLength: contentClearance)
+                Spacer(minLength: contentGutter)
                 actionBar
                     .frame(height: actionBarHeight)
                     .padding(.horizontal, Theme.buttonMargin + inset.horizontal)
@@ -96,21 +95,13 @@ struct FaceView: View {
             }
         case .recording:
             VStack(spacing: 20) {
-                VStack(spacing: 8) {
-                    headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
-                    if onDone != nil {
-                        Text(copy.doneHint)
-                            .font(Theme.body(secondarySize))
-                            .multilineTextAlignment(.center)
-                            .opacity(0.6)
-                    }
-                }
+                headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
                 micIndicator
             }
         case .listening:
-            VStack(spacing: 14) {
+            VStack(spacing: 18) {
                 Image(systemName: "ear")
-                    .font(.system(size: 36, weight: .semibold))
+                    .font(.system(size: 72, weight: .semibold))
                     .symbolEffect(.pulse, isActive: true)
                 headline(copy.listening, secondary: copy.listeningSecondary, size: 36)
             }
@@ -263,14 +254,14 @@ struct FaceView: View {
         VStack(spacing: 10) {
             Image(systemName: "mic.fill")
                 .font(.system(size: 48, weight: .bold))
-                .foregroundStyle(colors.accent)
+                .foregroundStyle(colors.micIcon)
                 .symbolEffect(.pulse, isActive: true)
-            LevelBars(level: inputLevel, color: colors.foreground)
+            LevelBars(level: inputLevel, color: colors.micIcon)
                 .frame(height: 24)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
-        .background(card)
+        .background(card(fill: colors.micCard))
     }
 
     private var waitPulse: some View {
@@ -294,7 +285,7 @@ struct FaceView: View {
         }
         .padding(24)
         .frame(maxWidth: .infinity)
-        .background(card)
+        .background(card(fill: colors.card))
     }
 
     private func speakerLabel(for line: TranscriptLine?) -> String {
@@ -302,9 +293,9 @@ struct FaceView: View {
     }
 
     /// Shared card background; morphs between the mic bubble and the transcript card.
-    private var card: some View {
+    private func card(fill: Color) -> some View {
         RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous)
-            .fill(colors.card)
+            .fill(fill)
             .matchedGeometryEffect(id: "card-\(side.rawValue)", in: namespace)
     }
 
@@ -392,7 +383,6 @@ private struct FaceCopy {
     let speakNow: String
     let speakNowSecondary: String?
     let doneButton: String
-    let doneHint: String
     let listening: String
     let listeningSecondary: String?
     let translating: String
@@ -423,7 +413,6 @@ private struct FaceCopy {
                 speakNow: "Speak now",
                 speakNowSecondary: nil,
                 doneButton: "Done",
-                doneHint: "Tap Done when you've finished.",
                 listening: "Listening…",
                 listeningSecondary: "They're speaking",
                 translating: "Translating…",
@@ -452,7 +441,6 @@ private struct FaceCopy {
                 speakNow: "請說話",
                 speakNowSecondary: nil,
                 doneButton: "完成",
-                doneHint: "說完請按「完成」",
                 listening: "對方正在說話…",
                 listeningSecondary: nil,
                 translating: "正在翻譯…",
@@ -476,13 +464,18 @@ private struct FaceCopy {
 }
 
 /// Red only ever sits on cream: on the green face it has too little contrast, so side 2's
-/// icons and buttons use cream instead.
+/// icons and buttons use cream instead. The mic card is the one solid block on each face: green-tinted
+/// with an ink mic on cream, solid cream with a green mic on green.
 private struct FaceColors {
     let background: Color
     let foreground: Color
-    /// Icon emphasis (mic, alert).
+    /// Icon emphasis (alert).
     let accent: Color
+    /// Transcript card tint.
     let card: Color
+    /// The mic card while speaking, and the mic and level bars on it.
+    let micCard: Color
+    let micIcon: Color
     let buttonFill: Color
     let buttonText: Color
 
@@ -494,6 +487,8 @@ private struct FaceColors {
                 foreground: Theme.ink,
                 accent: Theme.red,
                 card: Theme.green.opacity(0.08),
+                micCard: Theme.green.opacity(0.08),
+                micIcon: Theme.ink,
                 buttonFill: Theme.green,
                 buttonText: Theme.cream
             )
@@ -503,6 +498,8 @@ private struct FaceColors {
                 foreground: Theme.onGreen,
                 accent: Theme.onGreen,
                 card: Theme.cream.opacity(0.12),
+                micCard: Theme.cream,
+                micIcon: Theme.green,
                 buttonFill: Theme.cream,
                 buttonText: Theme.green
             )
