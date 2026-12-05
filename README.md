@@ -55,9 +55,9 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   (`ConversationViewModel.live()`).
 - `SeamButton` sits on the hairline, half on each face. When idle it is the GO tile (`GoTile.swift`,
   built 1 : 1 from the `GO BUTTON` component in Figma: a 150 × 208 two-of-circles mahjong tile whose
-  circles read G and O); while a conversation runs it is one flat
-  white die with red pips (`SeamDie.swift`). The die counts the short
-  waits in pips (3-2-1 before someone speaks, 5-4-3-2-1 while a translated line is up), shows a red stop square
+  circles read G and O); during the intro countdown the seam is empty; from side 1's first turn on it is
+  one flat white die with red pips (`SeamDie.swift`). The die counts the short
+  waits in pips (3-2-1 before side 2 speaks, 5-4-3-2-1 while a translated line is up), shows a red stop square
   while someone talks, and rolls once when a turn goes off for translation. Tapping it rolls it onto a
   big red pip, **Tap again to end**; a second tap within 4 s ends the chat, otherwise it rolls back.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round

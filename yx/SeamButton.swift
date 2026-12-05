@@ -4,6 +4,8 @@ import SwiftUI
 ///
 /// It changes job with the conversation:
 /// - `idle`: the GO tile (`GoTile`), a two-of-circles mahjong tile reading G / O.
+/// - `intro`: nothing. The faces already count 3-2-1 in big digits, and the die arriving at the
+///   same moment as the tile leaves is one move too many; it appears when side 1 starts speaking.
 /// - running: a single die (`SeamDie`). It counts the short waits, 3-2-1 before someone speaks and
 ///   5-4-3-2-1 while a translated line is up, and shows a red stop square while someone is talking.
 ///   It rolls once when a turn goes off for translation.
@@ -22,10 +24,14 @@ struct SeamButton: View {
     @State private var tumble = 0
     @State private var revertTask: Task<Void, Never>?
 
-    private enum Mode: Equatable { case begin, die }
+    private enum Mode: Equatable { case begin, hidden, die }
 
     private var mode: Mode {
-        state == .idle ? .begin : .die
+        switch state {
+        case .idle: return .begin
+        case .intro: return .hidden
+        default: return .die
+        }
     }
 
     private let dieSize: CGFloat = 56
@@ -36,6 +42,8 @@ struct SeamButton: View {
             case .begin:
                 GoTile(action: onBegin)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            case .hidden:
+                Color.clear.frame(width: dieSize, height: dieSize)
             case .die:
                 die
                     .transition(.opacity)
@@ -134,6 +142,12 @@ struct SeamButton: View {
     )
     .padding(40)
     .background(Theme.green)
+}
+
+#Preview("Intro: no die") {
+    SeamButton(state: .intro, countdown: 3, timer: nil, onBegin: {}, onEnd: {})
+        .padding(40)
+        .background(Theme.cream)
 }
 
 #Preview("Die, countdown 3") {
