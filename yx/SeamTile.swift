@@ -7,7 +7,8 @@ import SwiftUI
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
 /// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
 /// file yet. `pips(n)` turns the tile into a die face (1–6, ink pips on the same tile) for the short
-/// count under a translated line; the tile shakes left-right as the face changes; the patterns are symmetric under a half turn, so both seats read the same number.
+/// count under a translated line; the tile shakes left-right as the face changes. The patterns are
+/// symmetric under a half turn, so both seats read the same number.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play, pips(Int) }
 
