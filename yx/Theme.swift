@@ -21,13 +21,6 @@ struct Theme {
     /// Hairline between the two faces.
     static let hairline = Color(hex: 0x1F1F1B, opacity: 0.12)
 
-    // MARK: Seam die
-
-    /// Plain white body; pips are `red`.
-    static let dieFace = Color.white
-    /// Hairline edge so the white body still reads on cream.
-    static let dieEdge = Color(hex: 0x1F1F1B, opacity: 0.12)
-
     // MARK: Mahjong tile
 
     /// Face of the GO start tile (Figma `GO BUTTON`).
