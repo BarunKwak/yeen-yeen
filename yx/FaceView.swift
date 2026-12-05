@@ -110,11 +110,7 @@ struct FaceView: View {
     private func content(room: CGFloat?) -> some View {
         switch phase {
         case .idle:
-            Text(copy.hello)
-                .font(Theme.display(88))
-                .tracking(-1)
-                .minimumScaleFactor(0.5)
-                .lineLimit(1)
+            bigHeadline(copy.hello)
         case .greeting:
             VStack(spacing: 18) {
                 countdownDigit(countdown)
@@ -164,8 +160,22 @@ struct FaceView: View {
             headline(copy.oneMoment, secondary: nil, size: 36)
                 .opacity(0.7)
         case .ending:
-            headline(copy.thanks, secondary: copy.thanksSecondary, size: 44)
+            if let secondary = copy.thanksSecondary {
+                headline(copy.thanks, secondary: secondary, size: 44)
+            } else {
+                bigHeadline(copy.thanks)
+            }
         }
+    }
+
+    /// The one-word greeting and farewell (Hello! / 你好!, Thank you / 謝謝), set the same way on both
+    /// faces: 88 pt display, one line, shrinking to fit the width if a longer word needs it.
+    private func bigHeadline(_ text: String) -> some View {
+        Text(text)
+            .font(Theme.display(88))
+            .tracking(-1)
+            .minimumScaleFactor(0.5)
+            .lineLimit(1)
     }
 
     // MARK: Bottom action bar
