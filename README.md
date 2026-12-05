@@ -59,8 +59,9 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   built 1 : 1 from the `GO BUTTON` component in Figma: a 150 × 208 two-of-circles mahjong tile whose
   circles read G and O); during the intro countdown the seam is empty; from side 1's first turn on it is
   the **Pause** tile (`SeamTile.swift`, the `Pause` component from Figma: 100 × 100, two ink bars).
-  During the short waits the same tile turns into a die with ink pips and counts: 3-2-1 before side 2
-  speaks and 5-4-3-2-1 while a translated line is up, with a soft click per face; it still pauses on tap.
+  During the short waits the same tile turns into a die with ink pips and counts 5-4-3-2-1 while a
+  translated line is up (the pips shake left-right between faces), with a soft click per face; it stays
+  on Pause during the 3-2-1 before someone speaks, and still pauses on tap.
   Tapping it freezes the conversation (recorder stopped, round trip cancelled, timers stopped): both
   faces stay exactly as they were (`ConversationViewModel.pausedFrom` / `displayState`, including the
   countdown digit and any transcript card) under a glass layer that also swallows their taps, the

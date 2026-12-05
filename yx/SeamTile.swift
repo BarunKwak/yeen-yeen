@@ -7,7 +7,7 @@ import SwiftUI
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
 /// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
 /// file yet. `pips(n)` turns the tile into a die face (1–6, ink pips on the same tile) for the short
-/// counts; the patterns are symmetric under a half turn, so both seats read the same number.
+/// count under a translated line; the tile shakes left-right as the face changes; the patterns are symmetric under a half turn, so both seats read the same number.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play, pips(Int) }
 
@@ -15,6 +15,7 @@ struct SeamTile: View {
     let action: () -> Void
 
     @State private var taps = 0
+    @State private var shakes = 0
 
     private let size: CGFloat = 100
     private let corner: CGFloat = 20
@@ -27,6 +28,18 @@ struct SeamTile: View {
             action()
         } label: {
             face
+                .keyframeAnimator(initialValue: 0.0, trigger: shakes) { view, x in
+                    view.offset(x: x)
+                } keyframes: { _ in
+                    // A quick left-right shake that settles, 300 ms in all.
+                    KeyframeTrack {
+                        CubicKeyframe(-7, duration: 0.05)
+                        CubicKeyframe(7, duration: 0.08)
+                        CubicKeyframe(-4, duration: 0.07)
+                        CubicKeyframe(2, duration: 0.05)
+                        CubicKeyframe(0, duration: 0.05)
+                    }
+                }
                 .compositingGroup()
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
@@ -34,6 +47,9 @@ struct SeamTile: View {
         }
         .buttonStyle(TilePressStyle())
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .onChange(of: glyph) { old, new in
+            if case .pips = old, case .pips = new { shakes += 1 }
+        }
         .accessibilityLabel(Text(accessibilityLabel))
     }
 
@@ -66,9 +82,10 @@ struct SeamTile: View {
                     playTriangle
                         .transition(.opacity)
                 case .pips(let n):
-                    // A new identity per face so each count crossfades like pause ↔ play does.
+                    // The pips swap instantly between counts (the tile shakes instead, see `body`);
+                    // only arriving from or leaving for another glyph crossfades.
                     pips(n)
-                        .id(n)
+                        .transaction(value: n) { $0.animation = nil }
                         .transition(.opacity)
                 }
             }
@@ -95,11 +112,11 @@ struct SeamTile: View {
             .frame(width: playSize, height: playSize)
     }
 
-    /// Die pips on a 3 × 3 grid centred in the tile: 12 pt ink dots, 17 pt apart, so a full face spans
-    /// 46 pt, about the footprint of the pause bars and the play triangle.
+    /// Die pips on a 3 × 3 grid centred in the tile: 16 pt ink dots, 20 pt apart, so a full face spans
+    /// 56 pt, a little larger than the pause bars and the play triangle.
     private func pips(_ n: Int) -> some View {
-        let dot: CGFloat = 12
-        let step: CGFloat = 17
+        let dot: CGFloat = 16
+        let step: CGFloat = 20
         let points = Self.pipLayout(n)
         return ZStack {
             ForEach(points.indices, id: \.self) { index in
