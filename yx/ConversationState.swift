@@ -41,8 +41,6 @@ enum FacePhase: Hashable {
     case errorOther
     /// Conversation is wrapping up.
     case ending
-    /// The conversation is frozen; side 1 can resume (Play tile) or end it (End Convo).
-    case paused
 }
 
 /// One utterance in the conversation, in both languages.
@@ -89,7 +87,8 @@ enum ConversationState: String, CaseIterable, Identifiable {
     /// Side 2's message couldn't be transcribed or translated.
     case failedSide2
     case ending
-    /// Frozen by the Pause tile. Nothing runs; Play re-enters `resumeTarget`, End Convo goes to `ending`.
+    /// Frozen by the Pause tile. Nothing runs; the faces keep showing the state that was paused under a
+    /// glass layer. Play re-enters `resumeTarget`, End Conversation goes to `ending`.
     case paused
 
     var id: String { rawValue }
@@ -238,7 +237,9 @@ enum ConversationState: String, CaseIterable, Identifiable {
         case .ending:
             return .ending
         case .paused:
-            return .paused
+            // Paused faces freeze on whatever they showed; `ConversationViewModel.phase(for:)` renders
+            // the paused-from state instead. This value is never shown.
+            return .idle
         }
     }
 

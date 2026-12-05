@@ -59,10 +59,12 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   built 1 : 1 from the `GO BUTTON` component in Figma: a 150 × 208 two-of-circles mahjong tile whose
   circles read G and O); during the intro countdown the seam is empty; from side 1's first turn on it is
   the **Pause** tile (`SeamTile.swift`, the `Pause` component from Figma: 100 × 100, two ink bars).
-  Tapping it freezes the conversation (recorder stopped, round trip cancelled, timers stopped), both
-  faces say **Paused** / **已暫停**, the glyph crossfades to **Play** (drawn to the `End` component's
-  box and colour), and side 1's action bar shows **End Convo** where Done was. Play resumes; End Convo
-  goes to the thank-you screen. Side 2 has no buttons while paused.
+  Tapping it freezes the conversation (recorder stopped, round trip cancelled, timers stopped): both
+  faces stay exactly as they were (`ConversationViewModel.pausedFrom` / `displayState`, including the
+  countdown digit and any transcript card) under a glass layer that also swallows their taps, the
+  glyph crossfades to **Play** (the `End` component's ink, 20% larger, centred), and a red
+  **End Conversation** capsule hangs just below the tile on side 1's half. Play resumes; End
+  Conversation goes to the thank-you screen.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round
   trip; 1.5 s in the mock) → the line is shown large for 5 s → the other side's turn. If processing
   fails, that side sees an error with **Retry** (record again) or **Skip** (pass the turn).
@@ -84,7 +86,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 Tap the **GO** tile on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
 side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
 2, 1" → speaks and taps **完成** → translated line → back to side 1, until side 1 taps the **Pause**
-tile and then **End Convo** → mahjong tile fall → idle. Leave a recording alone and it ends itself after
+tile and then **End Conversation** → mahjong tile fall → idle. Leave a recording alone and it ends itself after
 60 s. In mock mode the script cycles, so the loop can run as long as you like.
 
 Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,

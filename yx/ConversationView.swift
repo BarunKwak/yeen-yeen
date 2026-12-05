@@ -79,6 +79,14 @@ struct ConversationView: View {
                     .allowsHitTesting(false)
             }
 
+            // Paused: the faces freeze on what they were showing and a glass layer sits over them.
+            // The filled rectangle also swallows taps, so Done / Skip underneath can't be hit.
+            if model.state == .paused {
+                Rectangle()
+                    .fill(.ultraThinMaterial)
+                    .transition(.opacity)
+            }
+
             // Centred in the ZStack, which puts it exactly on the hairline: half on each face.
             SeamButton(
                 state: model.state,
@@ -86,15 +94,40 @@ struct ConversationView: View {
                 onPause: { model.pause() },
                 onResume: { model.resume() }
             )
+            .overlay(alignment: .bottom) {
+                if model.state == .paused {
+                    endConversationButton
+                        .alignmentGuide(.bottom) { $0[.top] - 20 }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+            }
         }
         .animation(.easeInOut(duration: 0.25), value: model.state == .ending)
+        .animation(.easeInOut(duration: 0.25), value: model.state == .paused)
+    }
+
+    /// Hangs a little below the Play tile on side 1's half; the only way out of a paused conversation
+    /// besides Play.
+    private var endConversationButton: some View {
+        Button {
+            model.end()
+        } label: {
+            Text("End Conversation")
+                .font(Theme.label(18))
+                .padding(.horizontal, 28)
+                .padding(.vertical, 16)
+                .background(Capsule().fill(Theme.red))
+                .foregroundStyle(Theme.cream)
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Ends the conversation")
     }
 
     private func face(_ side: Side, inset: FaceInsets.Edge) -> some View {
         FaceView(
             side: side,
             phase: model.phase(for: side),
-            isActive: model.state.activeSide == side,
+            isActive: model.displayState.activeSide == side,
             countdown: model.countdown,
             line: model.currentLine,
             failure: model.lastFailure,
@@ -104,7 +137,6 @@ struct ConversationView: View {
             onRetry: { model.retry() },
             onSkip: { model.skip() },
             onSkipTranscript: side == .side1 ? { model.skipTranscript() } : nil,
-            onEndConversation: side == .side1 ? { model.end() } : nil,
             namespace: namespace
         )
     }
@@ -291,7 +323,7 @@ struct FaceInsets: Equatable {
     ConversationView(model: .preview(.failedSide2))
 }
 
-#Preview("Paused (Play on the seam, End Convo on side 1)") {
+#Preview("Paused (frozen under glass, Play and End Conversation on the seam)") {
     ConversationView(model: .preview(.paused))
 }
 

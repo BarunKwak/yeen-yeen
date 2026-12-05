@@ -3,9 +3,9 @@ import SwiftUI
 /// One of the two faces of the phone. Purely presentational: it renders a `FacePhase` and never
 /// decides what comes next. The parent handles rotation so side 2 reads upright from across the table.
 ///
-/// Every button that belongs to a face (Done, Retry, Skip, End Convo) is rendered here, anchored to the
-/// face's bottom edge, so it rotates with the face and never jumps between phases. The parent supplies
-/// the intents; a `nil` closure hides that button. GO and Pause / Play live on the seam (`SeamButton`).
+/// Every button that belongs to a face (Done, Retry, Skip) is rendered here, anchored to the face's
+/// bottom edge, so it rotates with the face and never jumps between phases. The parent supplies the
+/// intents; a `nil` closure hides that button. GO, Pause / Play and End Conversation live on the seam.
 ///
 /// Only the current utterance is ever shown; there is no history list.
 struct FaceView: View {
@@ -27,8 +27,6 @@ struct FaceView: View {
     var onSkip: (() -> Void)? = nil
     /// Side 1 only: dismiss the translated line early.
     var onSkipTranscript: (() -> Void)? = nil
-    /// Side 1 only: end the conversation while it is paused.
-    var onEndConversation: (() -> Void)? = nil
     let namespace: Namespace.ID
 
     private var copy: FaceCopy { FaceCopy.forSide(side) }
@@ -139,13 +137,6 @@ struct FaceView: View {
                 .opacity(0.7)
         case .ending:
             headline(copy.thanks, secondary: copy.thanksSecondary, size: 44)
-        case .paused:
-            VStack(spacing: 18) {
-                Image(systemName: "pause.fill")
-                    .font(.system(size: 36, weight: .semibold))
-                    .foregroundStyle(colors.accent)
-                headline(copy.paused, secondary: copy.pausedSecondary, size: 36)
-            }
         }
     }
 
@@ -175,10 +166,6 @@ struct FaceView: View {
                     Spacer()
                     quietButton(copy.skipButton, action: onSkipTranscript)
                 }
-            }
-        case .paused:
-            if let onEndConversation {
-                faceButton(copy.endButton, prominent: true, action: onEndConversation)
             }
         default:
             EmptyView()
@@ -426,9 +413,6 @@ private struct FaceCopy {
     let turn: String
     let thanks: String
     let thanksSecondary: String?
-    let paused: String
-    let pausedSecondary: String?
-    let endButton: String
 
     static func forSide(_ side: Side) -> FaceCopy {
         switch side {
@@ -459,10 +443,7 @@ private struct FaceCopy {
                 them: "Them",
                 turn: "Turn",
                 thanks: "Thank you",
-                thanksSecondary: nil,
-                paused: "Paused",
-                pausedSecondary: "Tap play to continue",
-                endButton: "End Convo"
+                thanksSecondary: nil
             )
         case .side2:
             return FaceCopy(
@@ -491,10 +472,7 @@ private struct FaceCopy {
                 them: "對方",
                 turn: "輪到你",
                 thanks: "謝謝",
-                thanksSecondary: nil,
-                paused: "已暫停",
-                pausedSecondary: "請稍候",
-                endButton: "結束對話"
+                thanksSecondary: nil
             )
         }
     }
@@ -555,7 +533,6 @@ private struct FacePreview: View {
             onRetry: {},
             onSkip: {},
             onSkipTranscript: side == .side1 ? {} : nil,
-            onEndConversation: side == .side1 ? {} : nil,
             namespace: namespace
         )
         .frame(height: 340)
@@ -574,7 +551,6 @@ private struct FacePreview: View {
             FacePreview(side: .side1, phase: .wait)
             FacePreview(side: .side1, phase: .error, isActive: true)
             FacePreview(side: .side1, phase: .ending)
-            FacePreview(side: .side1, phase: .paused)
         }
     }
 }
@@ -592,7 +568,6 @@ private struct FacePreview: View {
             FacePreview(side: .side2, phase: .error, isActive: true)
             FacePreview(side: .side2, phase: .errorOther)
             FacePreview(side: .side2, phase: .ending)
-            FacePreview(side: .side2, phase: .paused)
         }
     }
 }

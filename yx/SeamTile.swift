@@ -5,8 +5,8 @@ import SwiftUI
 /// drop shadows as the GO tile. Sits centred on the hairline, half on each face.
 ///
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is derived
-/// from the `End` component: an ink triangle in the same 32 × 32 box at (33, 34) with rounded joins,
-/// since there is no Play component in the file yet.
+/// from the `End` component's ink and glyph size, 20% larger (38 pt) and centred in the tile, with
+/// rounded joins, since there is no Play component in the file yet.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play }
 
@@ -17,7 +17,8 @@ struct SeamTile: View {
 
     private let size: CGFloat = 100
     private let corner: CGFloat = 20
-    private let glyphBox = CGRect(x: 33, y: 34, width: 32, height: 32)
+    /// The End square's 32 pt, scaled up 20% for the triangle so it carries the same visual weight.
+    private let playSize: CGFloat = 38
 
     var body: some View {
         Button {
@@ -57,30 +58,27 @@ struct SeamTile: View {
                         .transition(.opacity)
                 }
             }
-            .frame(width: glyphBox.width, height: glyphBox.height)
-            .offset(x: glyphBox.minX, y: glyphBox.minY)
+            .frame(width: size, height: size)
             .animation(.easeInOut(duration: 0.2), value: glyph)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 
-    /// Two 8 × 32 capsules at x 39 and 55 inside the tile, i.e. 6 and 22 inside the glyph box.
+    /// Two 8 × 32 capsules at x 39 and 55, y 34 inside the tile, as in the Figma component.
     private var pauseBars: some View {
         ZStack(alignment: .topLeading) {
-            Capsule().fill(Theme.ink).frame(width: 8, height: 32).offset(x: 6)
-            Capsule().fill(Theme.ink).frame(width: 8, height: 32).offset(x: 22)
+            Capsule().fill(Theme.ink).frame(width: 8, height: 32).offset(x: 39, y: 34)
+            Capsule().fill(Theme.ink).frame(width: 8, height: 32).offset(x: 55, y: 34)
         }
-        .frame(width: glyphBox.width, height: glyphBox.height, alignment: .topLeading)
+        .frame(width: size, height: size, alignment: .topLeading)
     }
 
-    /// Fills the End square's 32 × 32 box. A triangle's mass sits left of its box centre, so it is
-    /// nudged 2 pt right to read as centred next to the square and the bars.
+    /// Centred in the tile.
     private var playTriangle: some View {
-        RoundedTriangle(radius: 6)
+        RoundedTriangle(radius: 7)
             .fill(Theme.ink)
-            .frame(width: glyphBox.width, height: glyphBox.height)
-            .offset(x: 2)
+            .frame(width: playSize, height: playSize)
     }
 
     private var shape: RoundedRectangle {

@@ -88,6 +88,10 @@ final class ConversationViewModel {
     /// Where `resume()` goes; set by `pause()`, cleared on resume or end.
     private(set) var resumeState: ConversationState?
 
+    /// The state that was showing when Pause was tapped. The faces keep rendering it, frozen, under
+    /// the glass layer; `nil` unless `state == .paused`.
+    private(set) var pausedFrom: ConversationState?
+
     /// When `false`, states never advance on their own; use `advance()` (debug button). The pipeline
     /// still runs and parks its result until `advance()` is tapped.
     var autoAdvances: Bool
@@ -129,8 +133,13 @@ final class ConversationViewModel {
 
     var isCountingDown: Bool { countdown != nil }
 
+    /// The state the faces should draw: the live one, or the frozen one while paused.
+    var displayState: ConversationState {
+        state == .paused ? (pausedFrom ?? state) : state
+    }
+
     func phase(for side: Side) -> FacePhase {
-        state.phase(for: side, isCountingDown: isCountingDown)
+        displayState.phase(for: side, isCountingDown: isCountingDown)
     }
 
     // MARK: Intents
@@ -175,8 +184,13 @@ final class ConversationViewModel {
     /// round trip is cancelled, timers stop. Play picks up at `state.resumeTarget`.
     func pause() {
         guard state.isConversationRunning, let target = state.resumeTarget else { return }
+        let frozen = state
+        let frozenCountdown = countdown
         resumeState = target
         enter(.paused)
+        // Keep the picture exactly as it was: same phase, same digit, same line.
+        pausedFrom = frozen
+        countdown = frozenCountdown
     }
 
     /// Continue after `pause()` (Play tile): the interrupted turn restarts from its recording step, or
@@ -185,6 +199,7 @@ final class ConversationViewModel {
         guard state == .paused else { return }
         let target = resumeState ?? .recordingSide1
         resumeState = nil
+        pausedFrom = nil
         enter(target)
     }
 
@@ -192,6 +207,7 @@ final class ConversationViewModel {
     func end() {
         guard state.isConversationRunning else { return }
         resumeState = nil
+        pausedFrom = nil
         enter(.ending)
     }
 
@@ -248,6 +264,7 @@ final class ConversationViewModel {
         case .idle:
             currentLine = nil
             pendingLine = nil
+            pausedFrom = nil
         case .intro:
             currentLine = nil
             pendingLine = nil
@@ -277,9 +294,9 @@ final class ConversationViewModel {
             // TODO(summary): kick off the summary request over `history` here.
             currentLine = nil
         case .paused:
-            // Whatever was being recorded when Pause was tapped is not sent anywhere.
+            // Whatever was being recorded when Pause was tapped is not sent anywhere. `currentLine`
+            // stays so a frozen transcript card keeps its text.
             lastAudio = nil
-            currentLine = nil
         }
     }
 
@@ -408,6 +425,7 @@ extension ConversationViewModel {
         switch state {
         case .showingTranscriptSide1: model.record(MockExchange.sample[0].side1)
         case .showingTranscriptSide2: model.record(MockExchange.sample[0].side2)
+        case .paused: model.pausedFrom = .recordingSide1
         default: break
         }
         return model
