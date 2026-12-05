@@ -316,17 +316,18 @@ struct FaceView: View {
         }
     }
 
-    /// The translated line, in three stages as it gets longer. The card grows with the text until it
-    /// fills the room the grid leaves for it; then the text shrinks, down to `transcriptMinimumScale`;
-    /// only when even that doesn't fit does the text scroll inside the full-height card, with a fade
-    /// at its bottom edge. The speaker label stays pinned above all of it.
+    /// The translated line on a card of one standard size: it always fills the room the grid leaves
+    /// for it, so it never changes height between lines. The speaker label sits pinned at the top and
+    /// the line starts right under it, top-aligned, whatever its length. As the line gets longer it
+    /// goes through three stages: plain at full size while it fits; shrunk, down to
+    /// `transcriptMinimumScale`, while that fits; and scrolling inside the card, with a fade at the
+    /// bottom edge, when even that doesn't.
     ///
     /// The stage is measured, not guessed: hidden copies of the line at full and smallest size report
-    /// their wrapped heights, as does the label, and the text is then given an explicit height: its
-    /// natural one while that fits (so the card stays compact; a shrinkable `Text` would otherwise
-    /// take all the height it is offered), exactly the room while shrinking, and the room again when
-    /// scrolling. So the decision uses the real room on this phone, in this orientation, with or
-    /// without a button under the card.
+    /// their wrapped heights, as does the label. The text is then given an explicit height (its natural
+    /// one while that fits, otherwise the room) because a shrinkable `Text` takes all the height it is
+    /// offered and centres itself in it, which is what made short lines float mid-card. So the decision
+    /// uses the real room on this phone, in this orientation, with or without a button under the card.
     private func transcriptCard(room: CGFloat?) -> some View {
         VStack(spacing: transcriptLabelGap) {
             label(speakerLabel(for: line))
@@ -357,7 +358,7 @@ struct FaceView: View {
                 .frame(height: height)
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: room == nil ? nil : .infinity, alignment: .top)
         .background(alignment: .top) {
             // Measurement only: the line at full and smallest size, wrapped at the card's text width.
             ZStack(alignment: .top) {
@@ -371,7 +372,6 @@ struct FaceView: View {
             .hidden()
         }
         .padding(transcriptPadding)
-        .frame(maxHeight: room)
         .background(card(fill: colors.card))
     }
 
