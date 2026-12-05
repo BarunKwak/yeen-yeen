@@ -10,6 +10,10 @@ import SwiftUI
 struct GoTile: View {
     let action: () -> Void
 
+    /// Pointer hover (iPad trackpad, Mac, the simulator's cursor): the tile lifts a little and its
+    /// shadow deepens, a quiet hint that it can be tapped. Touch-only iPhones never see this state.
+    @State private var hovered = false
+
     private let size = CGSize(width: 150, height: 208)
     private let corner: CGFloat = 20
     private let circle: CGFloat = 60
@@ -20,11 +24,15 @@ struct GoTile: View {
     var body: some View {
         Button(action: action) {
             face
+                .shadow(color: .black.opacity(hovered ? 0.16 : 0), radius: 14, y: 12)
+                .scaleEffect(hovered ? 1.04 : 1)
+                .animation(.easeOut(duration: 0.18), value: hovered)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
                 .contentShape(Rectangle())
         }
         .buttonStyle(GoPressStyle())
+        .onHover { hovered = $0 }
         .accessibilityLabel("Go")
         .accessibilityHint("Begins the conversation")
     }
