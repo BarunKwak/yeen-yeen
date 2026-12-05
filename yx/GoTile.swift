@@ -39,7 +39,10 @@ struct GoTile: View {
             }
         } label: {
             face
-                .shadow(color: .black.opacity(lifted ? 0.2 : (hovered ? 0.16 : 0)), radius: lifted ? 18 : 14, y: lifted ? 16 : 12)
+                // Flatten first: without this, `.shadow` is cast by every layer of the face on its
+                // own, so the "2", the circle strokes and the letters each grow a halo.
+                .compositingGroup()
+                .shadow(color: .black.opacity(lifted ? 0.10 : (hovered ? 0.07 : 0)), radius: lifted ? 12 : 10, y: lifted ? 10 : 8)
                 .scaleEffect(lifted ? 1.06 : (hovered ? 1.04 : 1))
                 .animation(.easeOut(duration: 0.18), value: hovered)
                 .animation(.spring(response: 0.22, dampingFraction: 0.6), value: lifted)
