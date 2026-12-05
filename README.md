@@ -34,15 +34,17 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 
 - `ConversationState` is the explicit state machine. Every transition lives in
   `ConversationState.next` (forward / Skip), `.retry` and `.failed`; per-state timing is in
-  `autoAdvanceDelay` and `countdownSeconds`. The loop has no fixed length: it runs until side 1 ends
-  it from the die.
+  `autoAdvanceDelay` and `countdownSeconds`. The loop has no fixed length: it runs until side 1 pauses
+  it and taps **End Convo**. `paused` freezes any running state; `resumeTarget` says where Play
+  picks up (an interrupted turn restarts from its recording step; a line that was already shown moves
+  on to the next speaker).
 - `ConversationViewModel` owns the state, runs the timers and the pipeline, and exposes the intents
-  `start()`, `done()`, `retry()`, `skip()`, `skipTranscript()`, `end()`, plus `advance()` and
+  `start()`, `done()`, `retry()`, `skip()`, `skipTranscript()`, `pause()`, `resume()`, `end()`, plus `advance()` and
   `failCurrentTurn()` for the debug buttons. Entering a recording state starts the `AudioRecording`
   (`SpeechRecorder`, AVFoundation); leaving it stops the recorder; entering a processing state sends
   the audio through the `TranslationService` and advances on success or fails the turn on any error
   (network, no speech, unparseable reply; the reason is kept in `lastError`). `phaseTimer` is the
-  current state's nominal length; the seam die reads it against the wall clock. `history` is collected
+  current state's nominal length, for any view that wants to draw a countdown against the wall clock. `history` is collected
   for the coming summary screen but not rendered: only the current utterance is ever on screen. Views
   never decide what comes next.
 - `TranslationService.swift` is the Foundation-only boundary: `RecordedAudio` in, `TranslatedTurn`
@@ -56,10 +58,11 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 - `SeamButton` sits on the hairline, half on each face. When idle it is the GO tile (`GoTile.swift`,
   built 1 : 1 from the `GO BUTTON` component in Figma: a 150 × 208 two-of-circles mahjong tile whose
   circles read G and O); during the intro countdown the seam is empty; from side 1's first turn on it is
-  one flat white die with red pips (`SeamDie.swift`). The die counts the short
-  waits in pips (3-2-1 before side 2 speaks, 5-4-3-2-1 while a translated line is up), shows a red stop square
-  while someone talks, and rolls once when a turn goes off for translation. Tapping it rolls it onto a
-  big red pip, **Tap again to end**; a second tap within 4 s ends the chat, otherwise it rolls back.
+  the **Pause** tile (`SeamTile.swift`, the `Pause` component from Figma: 100 × 100, two ink bars).
+  Tapping it freezes the conversation (recorder stopped, round trip cancelled, timers stopped), both
+  faces say **Paused** / **已暫停**, the glyph crossfades to **Play** (drawn to the `End` component's
+  box and colour), and side 1's action bar shows **End Convo** where Done was. Play resumes; End Convo
+  goes to the thank-you screen. Side 2 has no buttons while paused.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round
   trip; 1.5 s in the mock) → the line is shown large for 5 s → the other side's turn. If processing
   fails, that side sees an error with **Retry** (record again) or **Skip** (pass the turn).
@@ -80,8 +83,8 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 
 Tap the **GO** tile on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
 side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
-2, 1" → speaks and taps **完成** → translated line → back to side 1, until the die is tapped twice
-(roll, then **Tap again to end**) → mahjong tile fall → idle. Leave a recording alone and it ends itself after
+2, 1" → speaks and taps **完成** → translated line → back to side 1, until side 1 taps the **Pause**
+tile and then **End Convo** → mahjong tile fall → idle. Leave a recording alone and it ends itself after
 60 s. In mock mode the script cycles, so the loop can run as long as you like.
 
 Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,
