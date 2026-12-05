@@ -35,7 +35,7 @@ struct ConversationView: View {
                     : proxy.size
                 let insets = FaceInsets(screen: safe.safeAreaInsets, rotation: deviceRotation)
 
-                splitFaces(insets: insets)
+                splitFaces(size: faceSize, insets: insets)
                     .frame(width: faceSize.width, height: faceSize.height)
                     .rotationEffect(deviceRotation)
                     .frame(width: proxy.size.width, height: proxy.size.height)
@@ -59,10 +59,16 @@ struct ConversationView: View {
     // MARK: Layout
 
     /// Side 2 on top (flipped), side 1 on the bottom. Each face owns its own buttons.
-    private func splitFaces(insets: FaceInsets) -> some View {
-        ZStack {
+    ///
+    /// Each face gets exactly half the height. Left flexible, a face whose content plus action bar
+    /// outgrew half the screen would push the hairline towards the other face, and the seam tile
+    /// (centred in the ZStack) would then sit off the seam and over that face's headline.
+    private func splitFaces(size: CGSize, insets: FaceInsets) -> some View {
+        let faceHeight = max(0, (size.height - 1) / 2)
+        return ZStack {
             VStack(spacing: 0) {
                 face(.side2, inset: insets.side2)
+                    .frame(height: faceHeight)
                     .rotationEffect(.degrees(180))
 
                 Rectangle()
@@ -70,6 +76,7 @@ struct ConversationView: View {
                     .frame(height: 1)
 
                 face(.side1, inset: insets.side1)
+                    .frame(height: faceHeight)
                     .overlay(alignment: .topLeading) {
                         debugControls
                             .padding(.top, Theme.facePadding * 0.6)
@@ -295,7 +302,7 @@ struct ConversationView: View {
 /// of the two remaining insets.
 struct FaceInsets: Equatable {
     struct Edge: Equatable {
-        /// Inset on the face's far edge (away from the seam); the same on both faces, see `init(screen:rotation:)`.
+        /// Inset on the face's far edge (away from the seam).
         var outer: CGFloat
         /// Inset to apply on both long edges of the face.
         var horizontal: CGFloat
@@ -327,11 +334,11 @@ struct FaceInsets: Equatable {
             (outer1, outer2, sideA, sideB) = (screen.bottom, screen.top, screen.leading, screen.trailing)
         }
         let horizontal = max(sideA, sideB)
-        // Both faces clear the larger of the two outer insets (the island's, in portrait), so the two
-        // action bars sit the same distance from their edges and the layout mirrors across the seam.
-        let outer = max(outer1, outer2)
-        side1 = Edge(outer: outer, horizontal: horizontal)
-        side2 = Edge(outer: outer, horizontal: horizontal)
+        // Each face clears its own hardware (the island above side 2, the home indicator below side 1)
+        // and then adds the same margin, so the two bars mirror in clearance rather than in distance
+        // from the glass.
+        side1 = Edge(outer: outer1, horizontal: horizontal)
+        side2 = Edge(outer: outer2, horizontal: horizontal)
     }
 }
 

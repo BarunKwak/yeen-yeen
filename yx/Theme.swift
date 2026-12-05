@@ -96,8 +96,11 @@ struct Theme {
     static let facePadding: CGFloat = 28
     /// Face buttons (Done, Skip, Retry) and End Conversation.
     static let buttonCornerRadius: CGFloat = 20
-    /// Room between a face's action bar and the screen edges, on top of the safe-area inset.
+    /// Room between a face's action bar and the screen's long edges, on top of the safe-area inset.
     static let buttonMargin: CGFloat = 24
+    /// Room between a face's action bar and its outer edge, on top of the safe-area inset there (the
+    /// island or the home indicator already keep the bar well off the hardware).
+    static let buttonOuterMargin: CGFloat = 12
 }
 
 extension Color {

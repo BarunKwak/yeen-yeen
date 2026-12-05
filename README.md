@@ -74,13 +74,15 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 - `ConversationView` splits the screen into two `FaceView`s. Side 2 is rotated 180°; the whole split is
   rotated again to follow the physical device orientation (interface orientation is locked to
   portrait), so side 1 always reads upright for the user and side 2 for the person across the table.
-  Rotate the simulator with ⌘← / ⌘→ to see it. The faces paint edge to edge; `FaceInsets` maps the
-  safe-area insets through that rotation so each face keeps its buttons clear of the Dynamic Island
-  and home indicator.
+  Rotate the simulator with ⌘← / ⌘→ to see it. Each face is exactly half the screen, so the hairline
+  and the seam tile always coincide. The faces paint edge to edge; `FaceInsets` maps the safe-area
+  insets through that rotation so each face keeps its buttons clear of the Dynamic Island and home
+  indicator.
 - `Theme` holds placeholder colors/fonts. Button labels use Nunito Bold (`Theme.button`), bundled as a
   variable font in `yx/Fonts` (SIL OFL) and registered at launch in `YXApp`; everything else is still
-  the rounded system font. Face buttons (Done, Skip, Retry) are full width with 20 pt corners, 24 pt from
-  the edges plus the safe-area inset (the same inset on both faces, so they mirror across the seam):
+  the rounded system font. Face buttons (Done, Skip, Retry) are full width with 20 pt corners, 24 pt in
+  from the long edges and 12 pt in from the face's outer edge, each on top of that edge's safe-area inset
+  (so both bars sit the same distance from their hardware):
   foundation green / cream for primary on cream, cream / green for primary on green, green 8% / cream
   12% for secondary. `LottieView` fails soft until real assets are added.
   `SoundPlayer` synthesizes plain stand-in cues (ticks, beeps, noise bursts) for any cue without a

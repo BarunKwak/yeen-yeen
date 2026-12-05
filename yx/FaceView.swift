@@ -33,9 +33,14 @@ struct FaceView: View {
     private var colors: FaceColors { FaceColors.forSide(side) }
 
     /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
-    private let actionBarHeight: CGFloat = 64
-    /// Room kept clear around the seam so content never sits under the seam button or the start tiles.
-    private let seamClearance: CGFloat = 72
+    private let actionBarHeight: CGFloat = 58
+    /// Room kept clear around the seam so content never sits under the seam tile (50 pt of it is on
+    /// this face) or the start tiles.
+    private let seamClearance: CGFloat = 60
+    /// Least room between the content and the action bar, so the mic card never touches Done.
+    /// Each face is exactly half the screen, so recording (the tallest phase) is budgeted to fit under
+    /// the island inset: seam 60 + headline, hint and mic card ~212 + 16 + bar 58 + 12 + 59 ≈ 417.
+    private let contentClearance: CGFloat = 16
 
     var body: some View {
         ZStack {
@@ -47,11 +52,11 @@ struct FaceView: View {
                     .padding(.horizontal, Theme.facePadding + inset.horizontal)
                     .transition(.flip)
                     .id(phase)
-                Spacer(minLength: 0)
+                Spacer(minLength: contentClearance)
                 actionBar
                     .frame(height: actionBarHeight)
                     .padding(.horizontal, Theme.buttonMargin + inset.horizontal)
-                    .padding(.bottom, Theme.buttonMargin + inset.outer)
+                    .padding(.bottom, Theme.buttonOuterMargin + inset.outer)
             }
 
             if isActive {
@@ -90,7 +95,7 @@ struct FaceView: View {
                 copyBlock(copy.ready, secondary: copy.readySecondary)
             }
         case .recording:
-            VStack(spacing: 24) {
+            VStack(spacing: 20) {
                 VStack(spacing: 8) {
                     headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
                     if onDone != nil {
@@ -255,15 +260,16 @@ struct FaceView: View {
     }
 
     private var micIndicator: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 10) {
             Image(systemName: "mic.fill")
-                .font(.system(size: 56, weight: .bold))
+                .font(.system(size: 48, weight: .bold))
                 .foregroundStyle(colors.accent)
                 .symbolEffect(.pulse, isActive: true)
             LevelBars(level: inputLevel, color: colors.foreground)
-                .frame(height: 28)
+                .frame(height: 24)
         }
-        .padding(24)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 18)
         .background(card)
     }
 
@@ -323,7 +329,7 @@ private struct LevelBars: View {
 
     private let weights: [Double] = [0.45, 0.7, 0.9, 1, 0.9, 0.7, 0.45]
     private let minHeight: CGFloat = 5
-    private let maxHeight: CGFloat = 28
+    private let maxHeight: CGFloat = 24
 
     var body: some View {
         HStack(spacing: 5) {
