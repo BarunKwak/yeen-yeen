@@ -132,7 +132,7 @@ struct ConversationView: View {
     private let endButtonHeight: CGFloat = 54
 
     /// Hangs a little below the Play tile on side 1's half; the only way out of a paused conversation
-    /// besides Play. One line, always.
+    /// besides Play. Ink on cream, 20 pt corners, one line, always.
     private var endConversationButton: some View {
         Button {
             model.end()
@@ -143,7 +143,7 @@ struct ConversationView: View {
                 .fixedSize()
                 .padding(.horizontal, 28)
                 .frame(height: endButtonHeight)
-                .background(Capsule().fill(Theme.red))
+                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.ink))
                 .foregroundStyle(Theme.cream)
         }
         .buttonStyle(.plain)

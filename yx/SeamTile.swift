@@ -4,9 +4,9 @@ import SwiftUI
 /// page `00 Inspiration`: a 100 × 100 tile, radius 20, fill `#FFFCF3`, ink glyph, the same two soft
 /// drop shadows as the GO tile. Sits centred on the hairline, half on each face.
 ///
-/// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is derived
-/// from the `End` component's ink and glyph size, 20% larger (38 pt) and centred in the tile, with
-/// rounded joins, since there is no Play component in the file yet.
+/// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
+/// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
+/// file yet.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play }
 
@@ -17,8 +17,8 @@ struct SeamTile: View {
 
     private let size: CGFloat = 100
     private let corner: CGFloat = 20
-    /// The End square's 32 pt, scaled up 20% for the triangle so it carries the same visual weight.
-    private let playSize: CGFloat = 38
+    /// The triangle's box; its rounded outline is centred inside it (see `RoundedTriangle`).
+    private let playSize: CGFloat = 40
 
     var body: some View {
         Button {
@@ -87,7 +87,9 @@ struct SeamTile: View {
 }
 
 /// A right-pointing triangle with rounded joins, drawn with tangent arcs so every corner has the
-/// same radius regardless of its angle.
+/// same radius regardless of its angle. Rounding the sharp apex pulls the visible tip in further
+/// than the two square-ish corners, so the finished outline is re-centred in `rect` afterwards;
+/// what you see is centred, not just the construction triangle.
 struct RoundedTriangle: Shape {
     var radius: CGFloat
 
@@ -103,7 +105,13 @@ struct RoundedTriangle: Shape {
             path.addArc(tangent1End: points[i], tangent2End: points[(i + 1) % points.count], radius: radius)
         }
         path.closeSubpath()
-        return path
+
+        let drawn = path.boundingRect
+        let shift = CGAffineTransform(
+            translationX: rect.midX - drawn.midX,
+            y: rect.midY - drawn.midY
+        )
+        return path.applying(shift)
     }
 }
 
