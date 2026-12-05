@@ -3,7 +3,7 @@ import SwiftUI
 /// The one control that lives on the seam between the two faces.
 ///
 /// It changes job with the conversation:
-/// - `idle`: one wide mahjong tile reading START (`StartTile`).
+/// - `idle`: the GO tile (`GoTile`), a two-of-circles mahjong tile reading G / O.
 /// - running: a single die (`SeamDie`). It counts the short waits, 3-2-1 before someone speaks and
 ///   5-4-3-2-1 while a translated line is up, and shows a red stop square while someone is talking.
 ///   It rolls once when a turn goes off for translation.
@@ -34,7 +34,7 @@ struct SeamButton: View {
         Group {
             switch mode {
             case .begin:
-                StartTile(action: onBegin)
+                GoTile(action: onBegin)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             case .die:
                 die
@@ -118,7 +118,7 @@ struct SeamButton: View {
 
 // MARK: - Previews
 
-#Preview("Start tile") {
+#Preview("GO tile") {
     SeamButton(state: .idle, countdown: nil, timer: nil, onBegin: {}, onEnd: {})
         .padding(40)
         .background(Theme.cream)

@@ -7,9 +7,9 @@ import SwiftUI
 struct MahjongTile: View {
     let glyph: String
     var width: CGFloat = 68
-    /// Face proportions. Mahjong tiles are about 1 : 1.38; the START tile is wider than it is tall.
+    /// Face proportions. Mahjong tiles are about 1 : 1.38.
     var aspect: CGFloat = 1.38
-    /// Frame, scrolls and glyph colour. Flower tiles are magenta; the START tile uses the house red.
+    /// Frame, scrolls and glyph colour. Flower tiles are magenta.
     var accent: Color = Theme.tilePink
     /// Glyph size relative to the tile's shorter side.
     var glyphScale: CGFloat = 0.5
@@ -94,67 +94,7 @@ struct MahjongTile: View {
     }
 }
 
-/// One wide tile reading START, lying on the seam between the two people. Red frame and lettering,
-/// the leaf sprig beneath, and three short strokes off its top-right corner: "tap this one".
-struct StartTile: View {
-    let action: () -> Void
-    var tileWidth: CGFloat = 168
-
-    private var tileHeight: CGFloat { tileWidth * 0.68 }
-
-    var body: some View {
-        Button(action: action) {
-            MahjongTile(glyph: "START", width: tileWidth, aspect: 0.68, accent: Theme.red, glyphScale: 0.34)
-                .overlay(alignment: .topTrailing) {
-                    tapStrokes
-                        .offset(x: tileWidth * 0.16, y: -tileHeight * 0.3)
-                }
-                .padding(.horizontal, 24)
-                .padding(.vertical, 24)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(TilePressStyle())
-        .accessibilityLabel("Start")
-        .accessibilityHint("Begins the conversation")
-    }
-
-    /// Three strokes fanning out from the corner, like the emphasis marks in a comic.
-    private var tapStrokes: some View {
-        let length = tileWidth * 0.11
-        return ZStack {
-            ForEach(0..<3, id: \.self) { i in
-                Capsule()
-                    .fill(Theme.tileFace)
-                    .frame(width: tileWidth * 0.025, height: length)
-                    .offset(y: -length * 0.9)
-                    .rotationEffect(.degrees(Double(i) * 32 - 10))
-            }
-        }
-        .frame(width: length * 2.4, height: length * 2.4)
-        .accessibilityHidden(true)
-    }
-}
-
-/// Presses the tile down onto its edge, like a tile being pushed across the table.
-private struct TilePressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .offset(x: configuration.isPressed ? 2 : 0, y: configuration.isPressed ? 3 : 0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
-    }
-}
-
 // MARK: - Previews
-
-#Preview("Start tile") {
-    VStack(spacing: 0) {
-        Theme.green
-        Theme.cream
-    }
-    .overlay { StartTile(action: {}) }
-    .ignoresSafeArea()
-}
 
 #Preview("One flower tile") {
     MahjongTile(glyph: "S", width: 160)

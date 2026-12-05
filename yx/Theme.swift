@@ -28,7 +28,10 @@ struct Theme {
     /// Hairline edge so the white body still reads on cream.
     static let dieEdge = Color(hex: 0x1F1F1B, opacity: 0.12)
 
-    // MARK: Mahjong tile (Start tiles; later the transcript cards)
+    // MARK: Mahjong tile
+
+    /// Face of the GO start tile (Figma `GO BUTTON`).
+    static let goTileFace = Color(hex: 0xFFFCF3)
 
     /// Ivory face, slightly warmer towards the bottom, with a darker side for depth.
     static let tileFace = Color(hex: 0xFBF7EE)
