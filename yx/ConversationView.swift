@@ -143,10 +143,23 @@ struct ConversationView: View {
                 .fixedSize()
                 .padding(.horizontal, 28)
                 .frame(height: endButtonHeight)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Theme.ink))
+                .background {
+                    // The tiles' two Figma shadows (0/4/4/−4 at 5%, 0/16/16/−8 at 10%); negative
+                    // spreads are cast from inset copies, as in `SeamTile` / `GoTile`.
+                    let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    ZStack {
+                        shape.inset(by: 8)
+                            .fill(Theme.ink)
+                            .shadow(color: .black.opacity(0.10), radius: 8, y: 16)
+                        shape.inset(by: 4)
+                            .fill(Theme.ink)
+                            .shadow(color: .black.opacity(0.05), radius: 2, y: 4)
+                        shape.fill(Theme.ink)
+                    }
+                }
                 .foregroundStyle(Theme.cream)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(TilePressStyle())
         .accessibilityHint("Ends the conversation")
     }
 
