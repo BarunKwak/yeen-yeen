@@ -134,11 +134,11 @@ struct SeamTile: View {
             .frame(width: playSize, height: playSize)
     }
 
-    /// Die pips on a 3 × 3 grid centred in the tile: 20 pt ink dots, 26 pt apart (6 pt between
-    /// neighbours on the 6 face), so a full face spans 72 pt of the 100 pt tile.
+    /// Die pips on a 3 × 3 grid centred in the tile: 16 pt ink dots, 20 pt apart, so a full face spans
+    /// 56 pt, a little larger than the pause bars and the play triangle.
     private func pips(_ n: Int) -> some View {
-        let dot: CGFloat = 20
-        let step: CGFloat = 26
+        let dot: CGFloat = 16
+        let step: CGFloat = 20
         let points = Self.pipLayout(n)
         return ZStack {
             ForEach(points.indices, id: \.self) { index in

@@ -310,12 +310,12 @@ struct FaceView: View {
     }
 
     private var turnToken: some View {
-        HStack(spacing: 9) {
-            Circle().fill(Theme.red).frame(width: 12, height: 12)
-            Text(copy.turn).font(Theme.label(16)).tracking(3)
+        HStack(spacing: 6) {
+            Circle().fill(Theme.red).frame(width: 8, height: 8)
+            Text(copy.turn).font(Theme.label(11)).tracking(2)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
         .background(Capsule().fill(colors.card))
     }
 }
