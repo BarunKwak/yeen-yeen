@@ -17,7 +17,7 @@ enum FloorTile {
         context.scaleBy(x: unit, y: unit)
 
         let line = GraphicsContext.Shading.color(Theme.green)
-        let fill = GraphicsContext.Shading.color(Theme.tileGreen)
+        let fill = GraphicsContext.Shading.color(Theme.floorTileGreen)
 
         let face = Path(CGRect(x: 0.5, y: 0.5, width: 59, height: 59))
         context.fill(face, with: .color(Theme.goTileFace))
