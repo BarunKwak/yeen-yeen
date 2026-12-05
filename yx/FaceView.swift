@@ -47,8 +47,10 @@ struct FaceView: View {
     /// both faces instead of settling wherever centring puts them.
     private let contentTop: CGFloat = 100
     /// Idle and ending have no seam tile to line up with (the GO tile is taller) and no buttons, so
-    /// their single headline is centred instead.
+    /// their single headline is centred instead: in the room between the GO tile's edge (half of it
+    /// sits on this face) plus the gutter, and the face's outer margin.
     private var anchorsContentToTop: Bool { phase != .idle && phase != .ending }
+    private var centredContentTop: CGFloat { GoTile.size.height / 2 + contentGutter }
     /// Each face is exactly half the screen, so recording (the tallest phase) is budgeted to fit under
     /// the island inset: top 100 + headline ~50 + 16 + mic card ~114 + gutter 20 + bar 58 + 12 + 59 ≈ 429.
 
@@ -67,9 +69,9 @@ struct FaceView: View {
                             .frame(maxWidth: .infinity, alignment: .top)
                     }
                 } else {
-                    Spacer(minLength: contentTop)
+                    Color.clear.frame(height: centredContentTop)
                     phaseContent(room: nil)
-                    Spacer(minLength: contentGutter)
+                        .frame(maxHeight: .infinity)
                 }
                 if hasActionButton {
                     Color.clear.frame(height: contentGutter)
