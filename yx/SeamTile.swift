@@ -7,7 +7,7 @@ import SwiftUI
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
 /// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
 /// file yet. `pips(n)` turns the tile into a die face (1–6, ink pips on the same tile) for the short
-/// count under a translated line; the tile tilts from -5° to 5° as the face changes. The patterns are
+/// count under a translated line; the tile rocks 5° each way as the face changes, alternating direction. The patterns are
 /// symmetric under a half turn, so both seats read the same number.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play, pips(Int) }
@@ -16,7 +16,11 @@ struct SeamTile: View {
     let action: () -> Void
 
     @State private var taps = 0
-    @State private var tilts = 0
+    /// Current lean in degrees; only ever non-zero while a count is changing.
+    @State private var tilt = 0.0
+    @State private var tiltTask: Task<Void, Never>?
+    /// +1 swings to the right, -1 to the left; flips after every count so they alternate.
+    @State private var tiltDirection = 1.0
 
     private let size: CGFloat = 100
     private let corner: CGFloat = 20
@@ -29,17 +33,7 @@ struct SeamTile: View {
             action()
         } label: {
             face
-                .keyframeAnimator(initialValue: 0.0, trigger: tilts) { view, degrees in
-                    view.rotationEffect(.degrees(degrees))
-                } keyframes: { _ in
-                    // One tilt, left to right: lean to -5°, swing through to +5°, settle upright.
-                    // Eases in and out of each turn so nothing snaps; 320 ms in all.
-                    KeyframeTrack {
-                        CubicKeyframe(-5, duration: 0.09)
-                        CubicKeyframe(5, duration: 0.13)
-                        SpringKeyframe(0, duration: 0.10, spring: .smooth)
-                    }
-                }
+                .rotationEffect(.degrees(tilt))
                 .compositingGroup()
                 .padding(.horizontal, 24)
                 .padding(.vertical, 12)
@@ -48,9 +42,39 @@ struct SeamTile: View {
         .buttonStyle(TilePressStyle())
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .onChange(of: glyph) { old, new in
-            if case .pips = old, case .pips = new { tilts += 1 }
+            guard case .pips = new else {
+                settleTilt()
+                return
+            }
+            if case .pips = old { swingTilt() }
         }
         .accessibilityLabel(Text(accessibilityLabel))
+    }
+
+    /// One small swing per count: lean 5° against the direction of travel, swing 5° past upright, settle.
+    /// Directions alternate, starting to the right, so a countdown rocks instead of repeating itself.
+    private func swingTilt() {
+        let direction = tiltDirection
+        tiltDirection = -direction
+        tiltTask?.cancel()
+        tiltTask = Task { @MainActor in
+            withAnimation(.easeOut(duration: 0.09)) { tilt = -5 * direction }
+            try? await Task.sleep(for: .milliseconds(90))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.13)) { tilt = 5 * direction }
+            try? await Task.sleep(for: .milliseconds(130))
+            guard !Task.isCancelled else { return }
+            withAnimation(.smooth(duration: 0.10)) { tilt = 0 }
+        }
+    }
+
+    /// The count is over (or the tile paused): drop any swing in flight, rest upright, and start the
+    /// next countdown to the right again.
+    private func settleTilt() {
+        tiltTask?.cancel()
+        tiltTask = nil
+        tiltDirection = 1
+        withAnimation(.easeOut(duration: 0.12)) { tilt = 0 }
     }
 
     private var accessibilityLabel: String {
