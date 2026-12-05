@@ -58,6 +58,9 @@ struct FaceView: View {
                 }
                 content
                     .padding(.horizontal, Theme.facePadding + inset.horizontal)
+                    // Sized before the spacer below, so a tall card is offered everything down to
+                    // the gutter instead of splitting the slack with the spacer.
+                    .layoutPriority(1)
                     .transition(.flip)
                     .id(phase)
                 Spacer(minLength: contentGutter)
@@ -284,19 +287,44 @@ struct FaceView: View {
         }
     }
 
+    /// The speaker label stays pinned; the line below it is plain text while it fits the room the grid
+    /// leaves for the card, and becomes a scroll view (with a fade at its bottom edge) once it doesn't,
+    /// so a long Cantonese reply never runs under the island or the Skip button. The card itself is
+    /// never taller than that room: the content slot is capped by the action bar below it.
     private var transcriptCard: some View {
         VStack(spacing: 10) {
             label(speakerLabel(for: line))
                 .opacity(0.6)
-            Text(line?.text(for: side) ?? "")
-                .font(Theme.body(28))
-                .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.6)
+            ViewThatFits(in: .vertical) {
+                transcriptText
+                ScrollView(.vertical) {
+                    transcriptText
+                        .frame(maxWidth: .infinity)
+                        .padding(.bottom, transcriptFade)
+                }
+                .scrollIndicators(.visible)
+                .mask {
+                    VStack(spacing: 0) {
+                        Rectangle()
+                        LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom)
+                            .frame(height: transcriptFade)
+                    }
+                }
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity)
         .background(card(fill: colors.card))
     }
+
+    private var transcriptText: some View {
+        Text(line?.text(for: side) ?? "")
+            .font(Theme.body(28))
+            .multilineTextAlignment(.center)
+    }
+
+    /// Height of the "more below" fade on a scrolling transcript.
+    private let transcriptFade: CGFloat = 24
 
     private func speakerLabel(for line: TranscriptLine?) -> String {
         line?.speaker == side ? copy.you : copy.them
