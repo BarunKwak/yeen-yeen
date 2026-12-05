@@ -27,6 +27,8 @@ struct Theme {
 
     /// Face of the GO start tile (Figma `GO BUTTON`).
     static let goTileFace = Color(hex: 0xFFFCF3)
+    /// The lighter green of the floor tile's squares (Figma `Tile`); its lines are the foundation green.
+    static let tileGreen = Color(hex: 0x22804D)
 
     /// Ivory face, slightly warmer towards the bottom, with a darker side for depth.
     static let tileFace = Color(hex: 0xFBF7EE)

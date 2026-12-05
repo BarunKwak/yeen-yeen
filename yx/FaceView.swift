@@ -160,16 +160,14 @@ struct FaceView: View {
             headline(copy.oneMoment, secondary: nil, size: 36)
                 .opacity(0.7)
         case .ending:
-            if let secondary = copy.thanksSecondary {
-                headline(copy.thanks, secondary: secondary, size: 44)
-            } else {
-                bigHeadline(copy.thanks)
-            }
+            // The Bye plates are drawn by `ConversationView` over the tile ripple (`ByeTile`), so
+            // they sit above the floor rather than under it; the face itself shows nothing.
+            Color.clear
         }
     }
 
-    /// The one-word greeting and farewell (Hello! / 你好!, Thank you / 謝謝), set the same way on both
-    /// faces: 88 pt display, one line, shrinking to fit the width if a longer word needs it.
+    /// The idle greeting (Hello! / 你好!): 88 pt display, one line, shrinking to fit the width if a
+    /// longer word needs it. `ByeTile` sets the farewell the same way.
     private func bigHeadline(_ text: String) -> some View {
         Text(text)
             .font(Theme.display(88))
@@ -513,7 +511,7 @@ extension AnyTransition {
 /// Side 2 is standard written Chinese (書面語), Traditional characters, Hong Kong usage, and carries
 /// no English: the person across the table does not need it.
 /// TODO(localization): move to a string catalog once there is more than one language pair.
-private struct FaceCopy {
+struct FaceCopy {
     let hello: String
     let greeting: String
     let greetingSecondary: String?
@@ -537,8 +535,8 @@ private struct FaceCopy {
     let you: String
     let them: String
     let turn: String
-    let thanks: String
-    let thanksSecondary: String?
+    /// The farewell on the Bye plate at the end (`ByeTile`).
+    let bye: String
 
     static func forSide(_ side: Side) -> FaceCopy {
         switch side {
@@ -567,8 +565,7 @@ private struct FaceCopy {
                 you: "You",
                 them: "Them",
                 turn: "Turn",
-                thanks: "Thank you",
-                thanksSecondary: nil
+                bye: "Bye!"
             )
         case .side2:
             return FaceCopy(
@@ -595,8 +592,7 @@ private struct FaceCopy {
                 you: "你",
                 them: "對方",
                 turn: "輪到你",
-                thanks: "謝謝",
-                thanksSecondary: nil
+                bye: "拜拜!"
             )
         }
     }
@@ -683,7 +679,6 @@ private struct FacePreview: View {
             FacePreview(side: .side1, phase: .listening)
             FacePreview(side: .side1, phase: .wait)
             FacePreview(side: .side1, phase: .error, isActive: true)
-            FacePreview(side: .side1, phase: .ending)
         }
     }
 }
@@ -700,7 +695,6 @@ private struct FacePreview: View {
             FacePreview(side: .side2, phase: .transcript, isActive: true)
             FacePreview(side: .side2, phase: .error, isActive: true)
             FacePreview(side: .side2, phase: .errorOther)
-            FacePreview(side: .side2, phase: .ending)
         }
     }
 }

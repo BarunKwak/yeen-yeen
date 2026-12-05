@@ -10,6 +10,7 @@ import UIKit
 struct ConversationView: View {
     @State private var model: ConversationViewModel
     @State private var deviceRotation: Angle = .zero
+    @State private var byePlatesShown = false
     @Namespace private var namespace
 
     private let orientationChanges = NotificationCenter.default
@@ -84,10 +85,13 @@ struct ConversationView: View {
                     }
             }
 
+            // Ending: the floor tiles ripple in from the top-left and stay, and a Bye plate lands on
+            // each face; tapping either plate goes back to idle (the 3.5 s timer does the same).
             if model.state == .ending {
-                LottieView(asset: .mahjongTileFall)
+                TileRipple()
                     .transition(.opacity)
-                    .allowsHitTesting(false)
+                byePlates(faceHeight: faceHeight, insets: insets)
+                    .transition(.opacity)
             }
 
             // Paused: the faces freeze on what they were showing and a glass layer sits over them.
@@ -116,6 +120,30 @@ struct ConversationView: View {
         }
         .animation(.easeInOut(duration: 0.25), value: model.state == .ending)
         .animation(.easeInOut(duration: 0.25), value: model.state == .paused)
+    }
+
+    /// One Bye plate per face, centred in its half like the idle hello (side 2's rotated with its
+    /// face). They fade and scale in a beat after the ripple starts, so they land as the wave passes
+    /// the middle of each face.
+    private func byePlates(faceHeight: CGFloat, insets: FaceInsets) -> some View {
+        VStack(spacing: 0) {
+            ByeTile(text: FaceCopy.forSide(.side2).bye) { model.reset() }
+                .padding(.horizontal, Theme.facePadding + insets.side2.horizontal)
+                .frame(height: faceHeight)
+                .rotationEffect(.degrees(180))
+            Color.clear.frame(height: 1)
+            ByeTile(text: FaceCopy.forSide(.side1).bye) { model.reset() }
+                .padding(.horizontal, Theme.facePadding + insets.side1.horizontal)
+                .frame(height: faceHeight)
+        }
+        .opacity(byePlatesShown ? 1 : 0)
+        .scaleEffect(byePlatesShown ? 1 : 0.92)
+        .onAppear {
+            withAnimation(.spring(response: 0.4, dampingFraction: 0.75).delay(0.6)) {
+                byePlatesShown = true
+            }
+        }
+        .onDisappear { byePlatesShown = false }
     }
 
     /// Frosted layer over both faces while paused: a dim under the blur so the cream half stops glaring,

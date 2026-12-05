@@ -67,7 +67,12 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   countdown digit and any transcript card) under a glass layer that also swallows their taps, the
   glyph crossfades to **Play** (the `End` component's ink, 20% larger, centred), and a red
   **End Conversation** capsule hangs just below the tile on side 1's half. Play resumes; End
-  Conversation goes to the thank-you screen.
+  Conversation goes to the end screen.
+- Ending (`FloorTile.swift`): the cha chaan teng floor tile from the Figma `Tile` component (60 × 60,
+  drawn natively in one `Canvas`) ripples in from the screen's physical top-left to the bottom-right,
+  one diagonal of tiles every 55 ms, and stays. Over it, **Bye!** on side 1 and **拜拜!** on side 2 in
+  the foundation red, each on a cream plate cut like the GO tile (20 pt corners, its two drop shadows),
+  centred in its face. Tapping either plate goes straight back to idle; left alone it goes after 3.5 s.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round
   trip; 1.5 s in the mock) → the line is shown large for 5 s → the other side's turn. If processing
   fails, that side sees an error with **Retry** (record again) or **Skip** (pass the turn).
@@ -84,7 +89,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   from the long edges and 12 pt in from the face's outer edge, each on top of that edge's safe-area inset
   (so both bars sit the same distance from their hardware):
   foundation green / cream for primary on cream, cream / green for primary on green, green 8% / cream
-  12% for secondary. `LottieView` fails soft until real assets are added.
+  12% for secondary. `LottieView` (unused since the tile ripple replaced the mahjong fall) fails soft until real assets are added.
   `SoundPlayer` synthesizes plain stand-in cues (ticks, beeps, noise bursts) for any cue without a
   bundled file; drop in real files named after `SoundPlayer.Cue` and they take over.
 - `SpeechRecorder` meters the microphone while recording; the bars under the mic follow the level and
@@ -96,7 +101,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 Tap the **GO** tile on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
 side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
 2, 1" → speaks and taps **完成** → translated line → back to side 1, until side 1 taps the **Pause**
-tile and then **End Conversation** → mahjong tile fall → idle. Leave a recording alone and it ends itself after
+tile and then **End Conversation** → the floor tiles ripple in under **Bye! / 拜拜!** → idle (tap a Bye plate to skip the wait). Leave a recording alone and it ends itself after
 60 s. In mock mode the script cycles, so the loop can run as long as you like.
 
 Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,
