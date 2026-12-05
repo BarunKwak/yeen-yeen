@@ -82,10 +82,9 @@ struct ConversationView: View {
             // Centred in the ZStack, which puts it exactly on the hairline: half on each face.
             SeamButton(
                 state: model.state,
-                countdown: model.countdown,
-                timer: model.phaseTimer,
                 onBegin: { model.start() },
-                onEnd: { model.end() }
+                onPause: { model.pause() },
+                onResume: { model.resume() }
             )
         }
         .animation(.easeInOut(duration: 0.25), value: model.state == .ending)
@@ -105,6 +104,7 @@ struct ConversationView: View {
             onRetry: { model.retry() },
             onSkip: { model.skip() },
             onSkipTranscript: side == .side1 ? { model.skipTranscript() } : nil,
+            onEndConversation: side == .side1 ? { model.end() } : nil,
             namespace: namespace
         )
     }
@@ -289,6 +289,10 @@ struct FaceInsets: Equatable {
 
 #Preview("Failed side 2 (Retry / Skip on side 2)") {
     ConversationView(model: .preview(.failedSide2))
+}
+
+#Preview("Paused (Play on the seam, End Convo on side 1)") {
+    ConversationView(model: .preview(.paused))
 }
 
 #Preview("Ending") {
