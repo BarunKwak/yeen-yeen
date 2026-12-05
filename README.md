@@ -106,8 +106,10 @@ starts 100 pt below the hairline (50 pt of seam tile, 50 pt of air) on both face
 while a button is there, so a face without one (side 2 under a translated line) can use that room,
 down to the same 12 pt-plus-inset clearance the buttons keep. The translated-line card always fills
 that room, one standard size, with the speaker label pinned at the top and the line top-aligned under
-it; as the line gets longer the text shrinks (to 80%), and only then does it scroll inside the card
-(a short fade at the bottom edge); it is never cut off.
+it. The type cascades with length: a word or two is set at 56 pt, and each longer line steps down
+(50, 44, 38, 33, 28 pt) as soon as the size above would no longer fit; past 28 pt the text shrinks to
+80%, and only then does it scroll inside the card (a short fade at the bottom edge); it is never cut
+off.
 
 Debug controls (Debug builds only) sit top-left on side 1, under the seam: the outlined pill shows the
 current state and skips to the next one without waiting; while processing, a red **fail** pill sends
