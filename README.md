@@ -102,9 +102,11 @@ tile and then **End Conversation** → mahjong tile fall → idle. Leave a recor
 Each face's buttons span its far edge, nearest that person's hand: **Done** / **完成** full width,
 **Skip** + **Retry** (略過 / 重試) splitting the width on an error. On every running phase the content
 starts 100 pt below the hairline (50 pt of seam tile, 50 pt of air) on both faces, and keeps at least
-20 pt clear of those buttons; only the idle and ending headlines are centred. The translated-line card
-never grows past that room: a line that doesn't fit scrolls inside the card (speaker label pinned, a
-short fade at the bottom edge) rather than being cut off.
+20 pt clear of those buttons; only the idle and ending headlines are centred. The bar is only reserved
+while a button is there, so a face without one (side 2 under a translated line) can use that room,
+down to the same 12 pt-plus-inset clearance the buttons keep. The translated-line card grows with the
+text until it fills that room, then the text shrinks (to 80%), and only then does it scroll inside the
+card (speaker label pinned, a short fade at the bottom edge); it is never cut off.
 
 Debug controls (Debug builds only) sit top-left on side 1, under the seam: the outlined pill shows the
 current state and skips to the next one without waiting; while processing, a red **fail** pill sends

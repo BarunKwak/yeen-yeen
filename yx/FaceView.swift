@@ -29,10 +29,15 @@ struct FaceView: View {
     var onSkipTranscript: (() -> Void)? = nil
     let namespace: Namespace.ID
 
+    @State private var transcriptLabelHeight: CGFloat = 0
+    @State private var transcriptSmallestHeight: CGFloat = 0
+
     private var copy: FaceCopy { FaceCopy.forSide(side) }
     private var colors: FaceColors { FaceColors.forSide(side) }
 
-    /// Height reserved for the bottom action bar so content doesn't shift when buttons come and go.
+    /// Height of the bottom action bar. Only reserved while a button is actually there: the content
+    /// top is fixed, so nothing shifts when the bar comes and goes, and a face without a button
+    /// (side 2 under a translated line) can use that room for the card.
     private let actionBarHeight: CGFloat = 58
     /// Content keeps at least this much clear of the action bar.
     private let contentGutter: CGFloat = 20
@@ -53,22 +58,26 @@ struct FaceView: View {
             VStack(spacing: 0) {
                 if anchorsContentToTop {
                     Color.clear.frame(height: contentTop)
+                    // The reader is greedy, so its height is exactly the room between the content top
+                    // and whatever sits below (gutter + button, or just the outer margin). That is the
+                    // most a card may grow to, on any phone, in any orientation.
+                    GeometryReader { slot in
+                        phaseContent(room: slot.size.height)
+                            .frame(maxWidth: .infinity, alignment: .top)
+                    }
                 } else {
                     Spacer(minLength: contentTop)
+                    phaseContent(room: nil)
+                    Spacer(minLength: contentGutter)
                 }
-                content
-                    .padding(.horizontal, Theme.facePadding + inset.horizontal)
-                    // Sized before the spacer below, so a tall card is offered everything down to
-                    // the gutter instead of splitting the slack with the spacer.
-                    .layoutPriority(1)
-                    .transition(.flip)
-                    .id(phase)
-                Spacer(minLength: contentGutter)
-                actionBar
-                    .frame(height: actionBarHeight)
-                    .padding(.horizontal, Theme.buttonMargin + inset.horizontal)
-                    .padding(.bottom, Theme.buttonOuterMargin + inset.outer)
+                if hasActionButton {
+                    Color.clear.frame(height: contentGutter)
+                    actionBar
+                        .frame(height: actionBarHeight)
+                        .padding(.horizontal, Theme.buttonMargin + inset.horizontal)
+                }
             }
+            .padding(.bottom, Theme.buttonOuterMargin + inset.outer)
 
             if isActive {
                 turnToken
@@ -86,8 +95,16 @@ struct FaceView: View {
 
     // MARK: Phase content
 
+    private func phaseContent(room: CGFloat?) -> some View {
+        content(room: room)
+            .padding(.horizontal, Theme.facePadding + inset.horizontal)
+            .transition(.flip)
+            .id(phase)
+    }
+
+    /// `room` is the height available to the content on a top-anchored face (nil when centred).
     @ViewBuilder
-    private var content: some View {
+    private func content(room: CGFloat?) -> some View {
         switch phase {
         case .idle:
             Text(copy.hello)
@@ -127,7 +144,7 @@ struct FaceView: View {
         case .wait:
             waitPulse
         case .transcript:
-            transcriptCard
+            transcriptCard(room: room)
         case .error:
             VStack(spacing: 18) {
                 Image(systemName: failure == .service ? "wifi.exclamationmark" : "exclamationmark.bubble")
@@ -149,6 +166,17 @@ struct FaceView: View {
     }
 
     // MARK: Bottom action bar
+
+    /// Whether this phase puts a button in the bar on this face (the parent hides a button by passing
+    /// a nil intent, e.g. Skip on side 2 during a translated line).
+    private var hasActionButton: Bool {
+        switch phase {
+        case .recording: return onDone != nil
+        case .error: return onSkip != nil || onRetry != nil
+        case .transcript: return onSkipTranscript != nil
+        default: return false
+        }
+    }
 
     /// The turn's call to action spans the face's far edge, nearest that person's hand.
     /// Done and Retry are primary; Skip is secondary. Skip and Retry split the width on an error, and
@@ -287,18 +315,22 @@ struct FaceView: View {
         }
     }
 
-    /// The speaker label stays pinned; the line below it is plain text while it fits the room the grid
-    /// leaves for the card, and becomes a scroll view (with a fade at its bottom edge) once it doesn't,
-    /// so a long Cantonese reply never runs under the island or the Skip button. The card itself is
-    /// never taller than that room: the content slot is capped by the action bar below it.
-    private var transcriptCard: some View {
-        VStack(spacing: 10) {
+    /// The translated line, in three stages as it gets longer. The card grows with the text until it
+    /// fills the room the grid leaves for it; then the text shrinks, down to `transcriptMinimumScale`;
+    /// only when even that doesn't fit does the text scroll inside the full-height card, with a fade
+    /// at its bottom edge. The speaker label stays pinned above all of it.
+    ///
+    /// Whether the shrunk text would fit is measured, not guessed: a hidden copy at the smallest size
+    /// reports its wrapped height, and the label reports its own, so the decision uses the real room
+    /// on this phone, in this orientation, with or without a button under the card.
+    private func transcriptCard(room: CGFloat?) -> some View {
+        VStack(spacing: transcriptLabelGap) {
             label(speakerLabel(for: line))
                 .opacity(0.6)
-            ViewThatFits(in: .vertical) {
-                transcriptText
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { transcriptLabelHeight = $0 }
+            if transcriptScrolls(in: room) {
                 ScrollView(.vertical) {
-                    transcriptText
+                    transcriptText(size: transcriptSize * transcriptMinimumScale)
                         .frame(maxWidth: .infinity)
                         .padding(.bottom, transcriptFade)
                 }
@@ -310,19 +342,42 @@ struct FaceView: View {
                             .frame(height: transcriptFade)
                     }
                 }
+            } else {
+                transcriptText(size: transcriptSize)
+                    .minimumScaleFactor(transcriptMinimumScale)
             }
         }
-        .padding(24)
+        .background(alignment: .top) {
+            // Measurement only: the line at its smallest size, wrapped at the same width.
+            transcriptText(size: transcriptSize * transcriptMinimumScale)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { transcriptSmallestHeight = $0 }
+                .hidden()
+        }
+        .padding(transcriptPadding)
         .frame(maxWidth: .infinity)
+        .frame(maxHeight: room)
         .background(card(fill: colors.card))
     }
 
-    private var transcriptText: some View {
+    private func transcriptText(size: CGFloat) -> some View {
         Text(line?.text(for: side) ?? "")
-            .font(Theme.body(28))
+            .font(Theme.body(size))
             .multilineTextAlignment(.center)
     }
 
+    /// True once the line can't fit the card's text area even at the smallest scale.
+    private func transcriptScrolls(in room: CGFloat?) -> Bool {
+        guard let room, transcriptSmallestHeight > 0 else { return false }
+        let textRoom = room - transcriptPadding * 2 - transcriptLabelHeight - transcriptLabelGap
+        return transcriptSmallestHeight > textRoom + 0.5
+    }
+
+    private let transcriptSize: CGFloat = 28
+    /// The text may shrink this far (≈22 pt) before it scrolls instead.
+    private let transcriptMinimumScale: CGFloat = 0.8
+    private let transcriptPadding: CGFloat = 24
+    private let transcriptLabelGap: CGFloat = 10
     /// Height of the "more below" fade on a scrolling transcript.
     private let transcriptFade: CGFloat = 24
 
