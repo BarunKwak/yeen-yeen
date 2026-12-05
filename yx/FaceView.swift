@@ -30,6 +30,7 @@ struct FaceView: View {
     let namespace: Namespace.ID
 
     @State private var transcriptLabelHeight: CGFloat = 0
+    @State private var transcriptNaturalHeight: CGFloat = 0
     @State private var transcriptSmallestHeight: CGFloat = 0
 
     private var copy: FaceCopy { FaceCopy.forSide(side) }
@@ -320,15 +321,26 @@ struct FaceView: View {
     /// only when even that doesn't fit does the text scroll inside the full-height card, with a fade
     /// at its bottom edge. The speaker label stays pinned above all of it.
     ///
-    /// Whether the shrunk text would fit is measured, not guessed: a hidden copy at the smallest size
-    /// reports its wrapped height, and the label reports its own, so the decision uses the real room
-    /// on this phone, in this orientation, with or without a button under the card.
+    /// The stage is measured, not guessed: hidden copies of the line at full and smallest size report
+    /// their wrapped heights, as does the label, and the text is then given an explicit height: its
+    /// natural one while that fits (so the card stays compact; a shrinkable `Text` would otherwise
+    /// take all the height it is offered), exactly the room while shrinking, and the room again when
+    /// scrolling. So the decision uses the real room on this phone, in this orientation, with or
+    /// without a button under the card.
     private func transcriptCard(room: CGFloat?) -> some View {
         VStack(spacing: transcriptLabelGap) {
             label(speakerLabel(for: line))
                 .opacity(0.6)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { transcriptLabelHeight = $0 }
-            if transcriptScrolls(in: room) {
+            switch transcriptStage(in: room) {
+            case .natural:
+                transcriptText(size: transcriptSize)
+                    .fixedSize(horizontal: false, vertical: true)
+            case .shrunk(let height):
+                transcriptText(size: transcriptSize)
+                    .minimumScaleFactor(transcriptMinimumScale)
+                    .frame(height: height)
+            case .scrolling(let height):
                 ScrollView(.vertical) {
                     transcriptText(size: transcriptSize * transcriptMinimumScale)
                         .frame(maxWidth: .infinity)
@@ -342,20 +354,23 @@ struct FaceView: View {
                             .frame(height: transcriptFade)
                     }
                 }
-            } else {
-                transcriptText(size: transcriptSize)
-                    .minimumScaleFactor(transcriptMinimumScale)
+                .frame(height: height)
             }
         }
+        .frame(maxWidth: .infinity)
         .background(alignment: .top) {
-            // Measurement only: the line at its smallest size, wrapped at the same width.
-            transcriptText(size: transcriptSize * transcriptMinimumScale)
-                .fixedSize(horizontal: false, vertical: true)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { transcriptSmallestHeight = $0 }
-                .hidden()
+            // Measurement only: the line at full and smallest size, wrapped at the card's text width.
+            ZStack(alignment: .top) {
+                transcriptText(size: transcriptSize)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { transcriptNaturalHeight = $0 }
+                transcriptText(size: transcriptSize * transcriptMinimumScale)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { transcriptSmallestHeight = $0 }
+            }
+            .hidden()
         }
         .padding(transcriptPadding)
-        .frame(maxWidth: .infinity)
         .frame(maxHeight: room)
         .background(card(fill: colors.card))
     }
@@ -366,11 +381,19 @@ struct FaceView: View {
             .multilineTextAlignment(.center)
     }
 
-    /// True once the line can't fit the card's text area even at the smallest scale.
-    private func transcriptScrolls(in room: CGFloat?) -> Bool {
-        guard let room, transcriptSmallestHeight > 0 else { return false }
+    private enum TranscriptStage {
+        case natural
+        case shrunk(height: CGFloat)
+        case scrolling(height: CGFloat)
+    }
+
+    /// Which stage the line is in for the room available; `.natural` until the measurements are in.
+    private func transcriptStage(in room: CGFloat?) -> TranscriptStage {
+        guard let room, transcriptNaturalHeight > 0, transcriptSmallestHeight > 0 else { return .natural }
         let textRoom = room - transcriptPadding * 2 - transcriptLabelHeight - transcriptLabelGap
-        return transcriptSmallestHeight > textRoom + 0.5
+        if transcriptNaturalHeight <= textRoom + 0.5 { return .natural }
+        if transcriptSmallestHeight <= textRoom + 0.5 { return .shrunk(height: max(0, textRoom)) }
+        return .scrolling(height: max(0, textRoom))
     }
 
     private let transcriptSize: CGFloat = 28
