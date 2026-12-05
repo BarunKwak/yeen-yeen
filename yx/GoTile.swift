@@ -13,6 +13,12 @@ struct GoTile: View {
     /// Pointer hover (iPad trackpad, Mac, the simulator's cursor): the tile lifts a little and its
     /// shadow deepens, a quiet hint that it can be tapped. Touch-only iPhones never see this state.
     @State private var hovered = false
+    /// Set on release: the tile springs up off the table (with a light haptic) and the conversation
+    /// starts while it is still in the air, so the seam transition carries it away.
+    @State private var lifted = false
+
+    /// How long the tile is in the air before `action` runs.
+    private static let liftDelay: Duration = .milliseconds(140)
 
     private let size = CGSize(width: 150, height: 208)
     private let corner: CGFloat = 20
@@ -22,17 +28,28 @@ struct GoTile: View {
     private let letters = ["G", "O"]
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            guard !lifted else { return }
+            lifted = true
+            Task { @MainActor in
+                try? await Task.sleep(for: Self.liftDelay)
+                action()
+                try? await Task.sleep(for: .milliseconds(400))
+                lifted = false
+            }
+        } label: {
             face
-                .shadow(color: .black.opacity(hovered ? 0.16 : 0), radius: 14, y: 12)
-                .scaleEffect(hovered ? 1.04 : 1)
+                .shadow(color: .black.opacity(lifted ? 0.2 : (hovered ? 0.16 : 0)), radius: lifted ? 18 : 14, y: lifted ? 16 : 12)
+                .scaleEffect(lifted ? 1.06 : (hovered ? 1.04 : 1))
                 .animation(.easeOut(duration: 0.18), value: hovered)
+                .animation(.spring(response: 0.22, dampingFraction: 0.6), value: lifted)
                 .padding(.horizontal, 24)
                 .padding(.vertical, 16)
                 .contentShape(Rectangle())
         }
         .buttonStyle(GoPressStyle())
         .onHover { hovered = $0 }
+        .sensoryFeedback(.impact(weight: .light), trigger: lifted) { _, new in new }
         .accessibilityLabel("Go")
         .accessibilityHint("Begins the conversation")
     }
@@ -78,13 +95,13 @@ struct GoTile: View {
     }
 }
 
-/// Presses the tile down a touch, like a tile being pushed across the table.
+/// Finger down: the tile sinks into the table (0.97, 2 pt down); the lift on release is `GoTile`'s.
 private struct GoPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 2 : 0)
-            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
