@@ -71,8 +71,10 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 - Ending (`FloorTile.swift`): the cha chaan teng floor tile from the Figma `Tile` component (60 × 60,
   drawn natively in one `Canvas`) ripples in from the screen's physical top-left to the bottom-right,
   one diagonal of tiles every 55 ms, and stays. Over it, **Bye!** on side 1 and **拜拜!** on side 2 in
-  the foundation red, each on a cream plate cut like the GO tile (20 pt corners, its two drop shadows),
-  centred in its face. Tapping either plate goes straight back to idle; left alone it goes after 3.5 s.
+  the foundation red, each on a foundation-cream plate cut like the GO tile (20 pt corners, its two
+  drop shadows), centred in its face; once landed, each plate rocks 5° and springs back like the seam
+  tile between counts, every couple of seconds, alternating sides. Tapping either plate goes straight
+  back to idle; left alone it goes after 10 s.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round
   trip; 1.5 s in the mock) → the line is shown large for 5 s → the other side's turn. If processing
   fails, that side sees an error with **Retry** (record again) or **Skip** (pass the turn).

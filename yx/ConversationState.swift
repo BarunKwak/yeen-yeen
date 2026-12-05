@@ -168,7 +168,7 @@ enum ConversationState: String, CaseIterable, Identifiable {
         case .processingSide1, .processingSide2: return nil
         case .showingTranscriptSide1, .showingTranscriptSide2: return .seconds(5)
         case .failedSide1, .failedSide2: return nil
-        case .ending: return .milliseconds(3500)
+        case .ending: return .seconds(10)
         case .paused: return nil
         }
     }

@@ -86,7 +86,7 @@ struct ConversationView: View {
             }
 
             // Ending: the floor tiles ripple in from the top-left and stay, and a Bye plate lands on
-            // each face; tapping either plate goes back to idle (the 3.5 s timer does the same).
+            // each face; tapping either plate goes back to idle (the 10 s timer does the same).
             if model.state == .ending {
                 TileRipple()
                     .transition(.opacity)

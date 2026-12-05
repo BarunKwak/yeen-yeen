@@ -111,13 +111,22 @@ struct TileRipple: View {
 }
 
 /// Bye! / 拜拜! at the end of a conversation: the idle headline's big display type in the foundation
-/// red, on a plate cut like the GO tile (20 pt corners, the GO tile's cream and its two drop
-/// shadows). Tapping it returns to idle.
+/// red, on a plate cut like the GO tile (20 pt corners, the foundation cream and the GO tile's two
+/// drop shadows). Tapping it returns to idle.
+///
+/// Once it has landed, the plate rocks the way the seam tile does between counts (out to 5°, a springy
+/// return), and keeps rocking every couple of seconds, alternating sides, for as long as the end
+/// screen is up, so it reads as a tile someone just set down rather than a label.
 struct ByeTile: View {
     let text: String
     let action: () -> Void
+    /// Wait before the first rock, so it lands after the plate has faded in.
+    var firstRock: TimeInterval = 1.0
+    /// Pause between rocks after that.
+    var rockEvery: TimeInterval = 2.2
 
     @State private var taps = 0
+    @State private var tilt = 0.0
 
     var body: some View {
         Button {
@@ -137,19 +146,34 @@ struct ByeTile: View {
                     // shadow is cast by a copy of the plate inset by that spread, as in `GoTile`.
                     ZStack {
                         shape.inset(by: 8)
-                            .fill(Theme.goTileFace)
+                            .fill(Theme.cream)
                             .shadow(color: .black.opacity(0.10), radius: 8, y: 16)
                         shape.inset(by: 4)
-                            .fill(Theme.goTileFace)
+                            .fill(Theme.cream)
                             .shadow(color: .black.opacity(0.05), radius: 2, y: 4)
-                        shape.fill(Theme.goTileFace)
+                        shape.fill(Theme.cream)
                     }
                 }
                 .contentShape(shape)
         }
         .buttonStyle(TilePressStyle())
+        .rotationEffect(.degrees(tilt))
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .accessibilityHint("Returns to the start")
+        .task {
+            // Same push as `SeamTile.swingTilt`: out in 100 ms, spring back (0.28 s, bounce 0.35),
+            // alternating right and left. Cancelled with the view when the screen goes to idle.
+            var direction = 1.0
+            try? await Task.sleep(for: .seconds(firstRock))
+            while !Task.isCancelled {
+                withAnimation(.easeOut(duration: 0.10)) { tilt = 5 * direction }
+                try? await Task.sleep(for: .milliseconds(100))
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(duration: 0.28, bounce: 0.35)) { tilt = 0 }
+                direction = -direction
+                try? await Task.sleep(for: .seconds(rockEvery))
+            }
+        }
     }
 
     private var shape: RoundedRectangle {
