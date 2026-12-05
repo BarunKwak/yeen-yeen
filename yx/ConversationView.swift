@@ -72,6 +72,8 @@ struct ConversationView: View {
                             .padding(.leading, insets.side1.horizontal + Theme.facePadding * 0.6)
                     }
             }
+            // Paused: a plain gaussian blur of the live faces (opaque, so the edges don't fade out).
+            .blur(radius: model.state == .paused ? Self.pausedBlurRadius : 0, opaque: true)
 
             if model.state == .ending {
                 LottieView(asset: .mahjongTileFall)
@@ -79,8 +81,8 @@ struct ConversationView: View {
                     .allowsHitTesting(false)
             }
 
-            // Paused: the faces freeze on what they were showing and a glass layer sits over them.
-            // The filled rectangle also swallows taps, so Done / Skip underneath can't be hit.
+            // Paused: the faces freeze on what they were showing, blurred, with a light dim over them.
+            // The dim also swallows taps, so Done / Skip underneath can't be hit.
             if model.state == .paused {
                 glass
                     .transition(.opacity)
@@ -107,28 +109,15 @@ struct ConversationView: View {
         .animation(.easeInOut(duration: 0.25), value: model.state == .paused)
     }
 
-    /// Frosted layer over both faces while paused: a dim under the blur so the cream half stops glaring,
-    /// the blur itself, a cool white sheen that fades towards the seam, and a faint edge light, so it
-    /// reads as a pane of glass rather than fog.
+    /// Gaussian blur radius of the faces while paused; small enough that the shapes underneath stay
+    /// recognisable.
+    private static let pausedBlurRadius: CGFloat = 10
+
+    /// A light dim over the blurred faces so the cream half stops glaring. Not a material: no frost,
+    /// tint or sheen, so the faces show through as themselves.
     private var glass: some View {
-        ZStack {
-            Color.black.opacity(0.22)
-            Rectangle().fill(.thinMaterial)
-        }
-        .overlay {
-            LinearGradient(
-                stops: [
-                    .init(color: .white.opacity(0.16), location: 0),
-                    .init(color: .white.opacity(0.03), location: 0.5),
-                    .init(color: .white.opacity(0.12), location: 1),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-        }
-        .overlay {
-            Rectangle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
-        }
+        Color.black.opacity(0.14)
+            .contentShape(Rectangle())
     }
 
     /// Half the 100 pt tile, a 20 pt gap, then half the button's own height.

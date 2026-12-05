@@ -64,9 +64,9 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   on Pause during the 3-2-1 before someone speaks, and still pauses on tap.
   Tapping it freezes the conversation (recorder stopped, round trip cancelled, timers stopped): both
   faces stay exactly as they were (`ConversationViewModel.pausedFrom` / `displayState`, including the
-  countdown digit and any transcript card) under a glass layer that also swallows their taps, the
-  glyph crossfades to **Play** (the `End` component's ink, 20% larger, centred), and a red
-  **End Conversation** capsule hangs just below the tile on side 1's half. Play resumes; End
+  countdown digit and any transcript card) gaussian-blurred (10 pt) under a light dim that also swallows their taps, the
+  glyph crossfades to **Play** (40 pt, centred), and an ink
+  **End Conversation** button hangs just below the tile on side 1's half. Play resumes; End
   Conversation goes to the thank-you screen.
 - Each turn: recording ends when that side taps **Done** (60 s safety cap) → processing (the round
   trip; 1.5 s in the mock) → the line is shown large for 5 s → the other side's turn. If processing
