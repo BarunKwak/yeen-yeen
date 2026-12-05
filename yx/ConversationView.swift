@@ -82,8 +82,7 @@ struct ConversationView: View {
             // Paused: the faces freeze on what they were showing and a glass layer sits over them.
             // The filled rectangle also swallows taps, so Done / Skip underneath can't be hit.
             if model.state == .paused {
-                Rectangle()
-                    .fill(.ultraThinMaterial)
+                glass
                     .transition(.opacity)
             }
 
@@ -94,28 +93,56 @@ struct ConversationView: View {
                 onPause: { model.pause() },
                 onResume: { model.resume() }
             )
-            .overlay(alignment: .bottom) {
-                if model.state == .paused {
-                    endConversationButton
-                        .alignmentGuide(.bottom) { $0[.top] - 20 }
-                        .transition(.opacity.combined(with: .move(edge: .top)))
-                }
+
+            // Also centred, then pushed down past the tile so the two never overlap and the Play
+            // tile keeps its whole hit area.
+            if model.state == .paused {
+                endConversationButton
+                    .offset(y: endButtonOffset)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .animation(.easeInOut(duration: 0.25), value: model.state == .ending)
         .animation(.easeInOut(duration: 0.25), value: model.state == .paused)
     }
 
+    /// Frosted layer over both faces while paused: blur, a cool white sheen that fades towards the
+    /// seam, and a faint edge light, so it reads as a pane of glass rather than fog.
+    private var glass: some View {
+        Rectangle()
+            .fill(.thinMaterial)
+            .overlay {
+                LinearGradient(
+                    stops: [
+                        .init(color: .white.opacity(0.28), location: 0),
+                        .init(color: .white.opacity(0.06), location: 0.5),
+                        .init(color: .white.opacity(0.22), location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .overlay {
+                Rectangle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
+            }
+    }
+
+    /// Half the 100 pt tile, a 20 pt gap, then half the button's own height.
+    private var endButtonOffset: CGFloat { 50 + 20 + endButtonHeight / 2 }
+    private let endButtonHeight: CGFloat = 54
+
     /// Hangs a little below the Play tile on side 1's half; the only way out of a paused conversation
-    /// besides Play.
+    /// besides Play. One line, always.
     private var endConversationButton: some View {
         Button {
             model.end()
         } label: {
             Text("End Conversation")
                 .font(Theme.label(18))
+                .lineLimit(1)
+                .fixedSize()
                 .padding(.horizontal, 28)
-                .padding(.vertical, 16)
+                .frame(height: endButtonHeight)
                 .background(Capsule().fill(Theme.red))
                 .foregroundStyle(Theme.cream)
         }
