@@ -7,7 +7,7 @@ import SwiftUI
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
 /// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
 /// file yet. `pips(n)` turns the tile into a die face (1–6, ink pips on the same tile) for the short
-/// count under a translated line; the tile rocks 5° each way as the face changes, alternating direction. The patterns are
+/// count under a translated line; the tile pushes 5° to one side as the face changes, alternating right and left. The patterns are
 /// symmetric under a half turn, so both seats read the same number.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play, pips(Int) }
@@ -51,20 +51,18 @@ struct SeamTile: View {
         .accessibilityLabel(Text(accessibilityLabel))
     }
 
-    /// One small swing per count: lean 5° against the direction of travel, swing 5° past upright, settle.
-    /// Directions alternate, starting to the right, so a countdown rocks instead of repeating itself.
+    /// One small push per count, in a single direction: out to 5°, then a springy return that overshoots
+    /// a touch and settles upright. Directions alternate, starting to the right, so a countdown rocks
+    /// right, left, right... instead of wiggling the same way every second.
     private func swingTilt() {
         let direction = tiltDirection
         tiltDirection = -direction
         tiltTask?.cancel()
         tiltTask = Task { @MainActor in
-            withAnimation(.easeOut(duration: 0.09)) { tilt = -5 * direction }
-            try? await Task.sleep(for: .milliseconds(90))
+            withAnimation(.easeOut(duration: 0.10)) { tilt = 5 * direction }
+            try? await Task.sleep(for: .milliseconds(100))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.13)) { tilt = 5 * direction }
-            try? await Task.sleep(for: .milliseconds(130))
-            guard !Task.isCancelled else { return }
-            withAnimation(.smooth(duration: 0.10)) { tilt = 0 }
+            withAnimation(.spring(duration: 0.28, bounce: 0.35)) { tilt = 0 }
         }
     }
 
