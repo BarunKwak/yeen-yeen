@@ -1,0 +1,136 @@
+import SwiftUI
+
+/// The running-conversation control on the seam, built to the `Pause` / `End` components on the Figma
+/// page `00 Inspiration`: a 100 × 100 tile, radius 20, fill `#FFFCF3`, ink glyph, the same two soft
+/// drop shadows as the GO tile. Sits centred on the hairline, half on each face.
+///
+/// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is derived
+/// from the `End` component: an ink triangle in the same 32 × 32 box at (33, 34) with rounded joins,
+/// since there is no Play component in the file yet.
+struct SeamTile: View {
+    enum Glyph: Equatable { case pause, play }
+
+    let glyph: Glyph
+    let action: () -> Void
+
+    @State private var taps = 0
+
+    private let size: CGFloat = 100
+    private let corner: CGFloat = 20
+    private let glyphBox = CGRect(x: 33, y: 34, width: 32, height: 32)
+
+    var body: some View {
+        Button {
+            taps += 1
+            action()
+        } label: {
+            face
+                .compositingGroup()
+                .padding(.horizontal, 24)
+                .padding(.vertical, 12)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(TilePressStyle())
+        .sensoryFeedback(.impact(weight: .light), trigger: taps)
+        .accessibilityLabel(Text(glyph == .pause ? "Pause conversation" : "Resume conversation"))
+    }
+
+    private var face: some View {
+        ZStack(alignment: .topLeading) {
+            // Figma shadows carry a negative spread, which SwiftUI's `.shadow` lacks; each shadow is
+            // cast by a copy of the tile inset by that spread instead.
+            shape.inset(by: 8)
+                .fill(Theme.goTileFace)
+                .shadow(color: .black.opacity(0.10), radius: 8, y: 16)
+            shape.inset(by: 4)
+                .fill(Theme.goTileFace)
+                .shadow(color: .black.opacity(0.05), radius: 2, y: 4)
+            shape.fill(Theme.goTileFace)
+
+            ZStack {
+                switch glyph {
+                case .pause:
+                    pauseBars
+                        .transition(.opacity)
+                case .play:
+                    playTriangle
+                        .transition(.opacity)
+                }
+            }
+            .frame(width: glyphBox.width, height: glyphBox.height)
+            .offset(x: glyphBox.minX, y: glyphBox.minY)
+            .animation(.easeInOut(duration: 0.2), value: glyph)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    /// Two 8 × 32 capsules at x 39 and 55 inside the tile, i.e. 6 and 22 inside the glyph box.
+    private var pauseBars: some View {
+        ZStack(alignment: .topLeading) {
+            Capsule().fill(Theme.ink).frame(width: 8, height: 32).offset(x: 6)
+            Capsule().fill(Theme.ink).frame(width: 8, height: 32).offset(x: 22)
+        }
+        .frame(width: glyphBox.width, height: glyphBox.height, alignment: .topLeading)
+    }
+
+    /// Fills the End square's 32 × 32 box. A triangle's mass sits left of its box centre, so it is
+    /// nudged 2 pt right to read as centred next to the square and the bars.
+    private var playTriangle: some View {
+        RoundedTriangle(radius: 6)
+            .fill(Theme.ink)
+            .frame(width: glyphBox.width, height: glyphBox.height)
+            .offset(x: 2)
+    }
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: corner, style: .continuous)
+    }
+}
+
+/// A right-pointing triangle with rounded joins, drawn with tangent arcs so every corner has the
+/// same radius regardless of its angle.
+struct RoundedTriangle: Shape {
+    var radius: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let points = [
+            CGPoint(x: rect.minX, y: rect.minY),
+            CGPoint(x: rect.maxX, y: rect.midY),
+            CGPoint(x: rect.minX, y: rect.maxY),
+        ]
+        var path = Path()
+        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
+        for i in points.indices {
+            path.addArc(tangent1End: points[i], tangent2End: points[(i + 1) % points.count], radius: radius)
+        }
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// Finger down: the tile sinks into the table (0.97, 2 pt down). Shared by the GO tile and the
+/// pause / play tile so every tile on the seam feels the same under the thumb.
+struct TilePressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .offset(y: configuration.isPressed ? 2 : 0)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+#Preview("Pause and Play on the seam") {
+    HStack(spacing: 40) {
+        SeamTile(glyph: .pause, action: {})
+        SeamTile(glyph: .play, action: {})
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background {
+        VStack(spacing: 0) {
+            Theme.green
+            Theme.cream
+        }
+    }
+    .ignoresSafeArea()
+}

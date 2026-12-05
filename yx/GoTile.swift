@@ -50,7 +50,7 @@ struct GoTile: View {
                 .padding(.vertical, 16)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(GoPressStyle())
+        .buttonStyle(TilePressStyle())
         .onHover { hovered = $0 }
         .sensoryFeedback(.impact(weight: .light), trigger: lifted) { _, new in new }
         .accessibilityLabel("Go")
@@ -95,16 +95,6 @@ struct GoTile: View {
 
     private var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: corner, style: .continuous)
-    }
-}
-
-/// Finger down: the tile sinks into the table (0.97, 2 pt down); the lift on release is `GoTile`'s.
-private struct GoPressStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .offset(y: configuration.isPressed ? 2 : 0)
-            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 
