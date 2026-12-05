@@ -53,8 +53,9 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   Cantonese is transcribed as spoken and translated into natural English. The register lives in one
   prompt constant. `Secrets.swift` reads the plist and builds the live model
   (`ConversationViewModel.live()`).
-- `SeamButton` sits on the hairline, half on each face. When idle it is a pile of five vector
-  mahjong tiles spelling S·T·A·R·T (`MahjongTile.swift`); while a conversation runs it is one flat
+- `SeamButton` sits on the hairline, half on each face. When idle it is one wide vector mahjong tile
+  reading START (`MahjongTile.swift`: ivory face on a thick side edge, red flower-tile frame with
+  corner scrolls, leaf sprig); while a conversation runs it is one flat
   white die with red pips (`SeamDie.swift`). The die counts the short
   waits in pips (3-2-1 before someone speaks, 5-4-3-2-1 while a translated line is up), shows a red stop square
   while someone talks, and rolls once when a turn goes off for translation. Tapping it rolls it onto a
@@ -77,7 +78,7 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
 
 ## Testing the loop
 
-Tap the **S·T·A·R·T** tiles on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
+Tap the **START** tile on the seam: intro countdown → side 1 speaks and taps **Done** → "Translating…" on
 side 1, "正在翻譯… / 請稍候" on side 2 → translated line (5 s, or **Skip** on side 1) → side 2 "準備 3,
 2, 1" → speaks and taps **完成** → translated line → back to side 1, until the die is tapped twice
 (roll, then **Tap again to end**) → mahjong tile fall → idle. Leave a recording alone and it ends itself after
