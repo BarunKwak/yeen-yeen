@@ -7,7 +7,7 @@ import SwiftUI
 /// `pause` is the Figma component verbatim (two 8 × 32 bars at x 39 / 55, y 34). `play` is a 40 pt
 /// ink triangle with rounded joins, centred in the tile, since there is no Play component in the
 /// file yet. `pips(n)` turns the tile into a die face (1–6, ink pips on the same tile) for the short
-/// count under a translated line; the tile shakes left-right as the face changes. The patterns are
+/// count under a translated line; the tile tilts from -5° to 5° as the face changes. The patterns are
 /// symmetric under a half turn, so both seats read the same number.
 struct SeamTile: View {
     enum Glyph: Equatable { case pause, play, pips(Int) }
@@ -16,7 +16,7 @@ struct SeamTile: View {
     let action: () -> Void
 
     @State private var taps = 0
-    @State private var shakes = 0
+    @State private var tilts = 0
 
     private let size: CGFloat = 100
     private let corner: CGFloat = 20
@@ -29,16 +29,15 @@ struct SeamTile: View {
             action()
         } label: {
             face
-                .keyframeAnimator(initialValue: 0.0, trigger: shakes) { view, x in
-                    view.offset(x: x)
+                .keyframeAnimator(initialValue: 0.0, trigger: tilts) { view, degrees in
+                    view.rotationEffect(.degrees(degrees))
                 } keyframes: { _ in
-                    // A quick left-right shake that settles, 300 ms in all.
+                    // One tilt, left to right: lean to -5°, swing through to +5°, settle upright.
+                    // Eases in and out of each turn so nothing snaps; 320 ms in all.
                     KeyframeTrack {
-                        CubicKeyframe(-7, duration: 0.05)
-                        CubicKeyframe(7, duration: 0.08)
-                        CubicKeyframe(-4, duration: 0.07)
-                        CubicKeyframe(2, duration: 0.05)
-                        CubicKeyframe(0, duration: 0.05)
+                        CubicKeyframe(-5, duration: 0.09)
+                        CubicKeyframe(5, duration: 0.13)
+                        SpringKeyframe(0, duration: 0.10, spring: .smooth)
                     }
                 }
                 .compositingGroup()
@@ -49,7 +48,7 @@ struct SeamTile: View {
         .buttonStyle(TilePressStyle())
         .sensoryFeedback(.impact(weight: .light), trigger: taps)
         .onChange(of: glyph) { old, new in
-            if case .pips = old, case .pips = new { shakes += 1 }
+            if case .pips = old, case .pips = new { tilts += 1 }
         }
         .accessibilityLabel(Text(accessibilityLabel))
     }
@@ -83,7 +82,7 @@ struct SeamTile: View {
                     playTriangle
                         .transition(.opacity)
                 case .pips(let n):
-                    // The pips swap instantly between counts (the tile shakes instead, see `body`);
+                    // The pips swap instantly between counts (the tile tilts instead, see `body`);
                     // only arriving from or leaving for another glyph crossfades.
                     pips(n)
                         .transaction(value: n) { $0.animation = nil }

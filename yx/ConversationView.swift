@@ -107,25 +107,28 @@ struct ConversationView: View {
         .animation(.easeInOut(duration: 0.25), value: model.state == .paused)
     }
 
-    /// Frosted layer over both faces while paused: blur, a cool white sheen that fades towards the
-    /// seam, and a faint edge light, so it reads as a pane of glass rather than fog.
+    /// Frosted layer over both faces while paused: a dim under the blur so the cream half stops glaring,
+    /// the blur itself, a cool white sheen that fades towards the seam, and a faint edge light, so it
+    /// reads as a pane of glass rather than fog.
     private var glass: some View {
-        Rectangle()
-            .fill(.thinMaterial)
-            .overlay {
-                LinearGradient(
-                    stops: [
-                        .init(color: .white.opacity(0.28), location: 0),
-                        .init(color: .white.opacity(0.06), location: 0.5),
-                        .init(color: .white.opacity(0.22), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-            }
-            .overlay {
-                Rectangle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
-            }
+        ZStack {
+            Color.black.opacity(0.22)
+            Rectangle().fill(.thinMaterial)
+        }
+        .overlay {
+            LinearGradient(
+                stops: [
+                    .init(color: .white.opacity(0.16), location: 0),
+                    .init(color: .white.opacity(0.03), location: 0.5),
+                    .init(color: .white.opacity(0.12), location: 1),
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        }
+        .overlay {
+            Rectangle().strokeBorder(.white.opacity(0.35), lineWidth: 1)
+        }
     }
 
     /// Half the 100 pt tile, a 20 pt gap, then half the button's own height.
