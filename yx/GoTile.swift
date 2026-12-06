@@ -71,7 +71,7 @@ struct GoTile: View {
             shape.fill(Theme.goTileFace)
 
             Text("2")
-                .font(.system(size: 34, weight: .heavy, design: .rounded))
+                .font(Theme.nunito(34, wght: 800))
                 .foregroundStyle(.black)
                 .frame(width: 21, alignment: .center)
                 .offset(x: 14, y: 10)

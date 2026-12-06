@@ -45,49 +45,65 @@ struct Theme {
 
     // MARK: Type
 
-    // TODO(design): swap for the custom typeface. Register the font file under UIAppFonts in Info.plist,
-    // set `customFamily` to its PostScript family name, and the helpers below pick it up.
-    static let customFamily: String? = nil
-
-    /// Big display type: countdown digits, "WAIT ONE MOMENT".
+    /// Big display type: Hello! / Bye!, countdown digits, headlines, the GO tile's G and O. Nunito Black.
     static func display(_ size: CGFloat) -> Font {
-        if let family = customFamily {
-            return .custom(family, size: size)
-        }
-        return .system(size: size, weight: .black, design: .rounded)
+        nunito(size, wght: 900)
     }
 
-    /// Transcript body copy.
+    /// Transcript body copy and secondary lines. Nunito SemiBold.
     static func body(_ size: CGFloat) -> Font {
-        if let family = customFamily {
-            return .custom(family, size: size)
-        }
-        return .system(size: size, weight: .semibold, design: .rounded)
+        nunito(size, wght: 600)
     }
 
-    /// Small all-caps labels.
+    /// Small all-caps labels (You / 對方, Turn). Nunito Bold.
     static func label(_ size: CGFloat) -> Font {
-        if let family = customFamily {
-            return .custom(family, size: size)
-        }
-        return .system(size: size, weight: .bold, design: .rounded)
+        nunito(size, wght: 700)
     }
 
-    /// Button labels: Nunito Bold, the Figma `Button 18` style. Nunito ships as a variable font in
-    /// `yx/Fonts` (SIL Open Font License, see `OFL.txt` there) and is registered at launch by
-    /// `registerFonts()`; the weight is set on its `wght` axis. Falls back to the rounded system font if
-    /// the file is missing. Nunito has no Chinese glyphs, so side 2's labels fall through to the system
-    /// Chinese font, as the Figma file does with Noto Sans HK.
+    /// Button labels: Nunito Bold, the Figma `Button 18` style.
     static func button(_ size: CGFloat) -> Font {
+        nunito(size, wght: 700)
+    }
+
+    /// Nunito is the app typeface. It ships as a variable font in `yx/Fonts` (SIL Open Font License,
+    /// see `OFL.txt` there), is registered at launch by `registerFonts()`, and the weight is set on its
+    /// `wght` axis (200…1000). Nunito has no Chinese glyphs, so Chinese falls through to PingFang HK, as
+    /// the Figma file does with Noto Sans HK; the cascade list pins the PingFang face nearest `wght`,
+    /// because otherwise CoreText picks the fallback weight from the variable font's default instance
+    /// (wght 200) and the Chinese comes out thin. Falls back to the rounded system font at the nearest
+    /// weight if the Nunito file is missing.
+    static func nunito(_ size: CGFloat, wght: CGFloat) -> Font {
         guard !UIFont.fontNames(forFamilyName: "Nunito").isEmpty else {
-            return .system(size: size, weight: .bold, design: .rounded)
+            return .system(size: size, weight: systemWeight(for: wght), design: .rounded)
         }
         let weightAxis: NSNumber = 0x7767_6874 // 'wght'
         let descriptor = UIFontDescriptor(fontAttributes: [
             .family: "Nunito",
-            UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: 700 as NSNumber],
+            UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [weightAxis: wght as NSNumber],
+            .cascadeList: [UIFontDescriptor(name: pingFangFace(for: wght), size: size)],
         ])
         return Font(UIFont(descriptor: descriptor, size: size) as CTFont)
+    }
+
+    /// PingFang HK has no face heavier than Semibold, so every bold Nunito weight pairs with it (which
+    /// is what SF Rounded Black and Semibold fell back to before).
+    private static func pingFangFace(for wght: CGFloat) -> String {
+        switch wght {
+        case 600...: return "PingFangHK-Semibold"
+        case 500..<600: return "PingFangHK-Medium"
+        default: return "PingFangHK-Regular"
+        }
+    }
+
+    private static func systemWeight(for wght: CGFloat) -> Font.Weight {
+        switch wght {
+        case 850...: return .black
+        case 750..<850: return .heavy
+        case 650..<750: return .bold
+        case 550..<650: return .semibold
+        case 450..<550: return .medium
+        default: return .regular
+        }
     }
 
     /// Registers the bundled fonts for this process; call once at launch, before any view builds.

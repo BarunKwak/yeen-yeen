@@ -86,9 +86,10 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   and the seam tile always coincide. The faces paint edge to edge; `FaceInsets` maps the safe-area
   insets through that rotation so each face keeps its buttons clear of the Dynamic Island and home
   indicator.
-- `Theme` holds placeholder colors/fonts. Button labels use Nunito Bold (`Theme.button`), bundled as a
-  variable font in `yx/Fonts` (SIL OFL) and registered at launch in `YXApp`; everything else is still
-  the rounded system font. Face buttons (Done, Skip, Retry) are full width with 20 pt corners, 24 pt in
+- `Theme` holds placeholder colors and the type. Nunito is the app typeface (Black for display,
+  SemiBold for body, Bold for labels and buttons), bundled as a variable font in `yx/Fonts` (SIL OFL)
+  and registered at launch in `YXApp`; Chinese stays PingFang HK, pinned at the nearest weight through
+  the font's cascade list. Face buttons (Done, Skip, Retry) are full width with 20 pt corners, 24 pt in
   from the long edges and 12 pt in from the face's outer edge, each on top of that edge's safe-area inset
   (so both bars sit the same distance from their hardware):
   foundation green / cream for primary on cream, cream / green for primary on green, green 8% / cream
