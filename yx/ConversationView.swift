@@ -189,7 +189,7 @@ struct ConversationView: View {
             model.end()
         } label: {
             Text("End Conversation")
-                .font(Theme.button(18))
+                .textStyle(.button)
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.horizontal, 28)

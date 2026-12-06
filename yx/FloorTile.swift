@@ -143,8 +143,7 @@ struct ByeTile: View {
             action()
         } label: {
             Text(text)
-                .font(Theme.display(88))
-                .tracking(-1)
+                .textStyle(.display)
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
                 .foregroundStyle(Theme.red)

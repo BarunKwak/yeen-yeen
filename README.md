@@ -86,10 +86,17 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   and the seam tile always coincide. The faces paint edge to edge; `FaceInsets` maps the safe-area
   insets through that rotation so each face keeps its buttons clear of the Dynamic Island and home
   indicator.
-- `Theme` holds placeholder colors and the type. Nunito is the app typeface (Black for display,
-  SemiBold for body, Bold for labels and buttons), bundled as a variable font in `yx/Fonts` (SIL OFL)
-  and registered at launch in `YXApp`; Chinese stays PingFang HK, pinned at the nearest weight through
-  the font's cascade list. Face buttons (Done, Skip, Retry) are full width with 20 pt corners, 24 pt in
+- `Theme` holds placeholder colors and the type. Nunito is the app typeface, bundled as a variable
+  font in `yx/Fonts` (SIL OFL) and registered at launch in `YXApp`; Chinese stays PingFang HK, pinned
+  at the nearest weight through the font's cascade list. Text takes its type from the ramp
+  `Theme.TextStyle` (`.textStyle(_:side:)`), never a bare point size: hero 132 (countdown digit),
+  display 88 (Hello / Bye), tile glyph 48 and tile index 34 (the GO tile), headline 36 (every phase
+  headline), body 22 on side 1 / 26 on side 2 (copy and dimmed secondary lines; PingFang sets smaller
+  than Nunito, so side 2 gets 4 pt), button 18, label 15 (speaker, caps, tracked), token 13 (Turn).
+  Weights come in three bands: 900 for what announces (hero, display, glyphs, headline), 600 for what
+  is read (body and the transcript ladder 56 → 28, which is body's fluid extension), 700 for what is
+  tapped or tagged (button, label, token). A "Type specimen" preview in `Theme.swift` shows every
+  level per face. Face buttons (Done, Skip, Retry) are full width with 20 pt corners, 24 pt in
   from the long edges and 12 pt in from the face's outer edge, each on top of that edge's safe-area inset
   (so both bars sit the same distance from their hardware):
   foundation green / cream for primary on cream, cream / green for primary on green, green 8% / cream

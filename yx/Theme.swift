@@ -45,24 +45,84 @@ struct Theme {
 
     // MARK: Type
 
-    /// Big display type: Hello! / Bye!, countdown digits, headlines, the GO tile's G and O. Nunito Black.
-    static func display(_ size: CGFloat) -> Font {
-        nunito(size, wght: 900)
+    /// The type ramp. Every piece of text in the app names one of these levels; nothing picks a point
+    /// size on its own. Three weight bands: 900 for everything that announces (hero, display, tile
+    /// glyphs, headline), 600 for everything that is read (body, and the transcript ladder below), 700
+    /// for everything tapped or tagged (button, label, token).
+    ///
+    /// The two faces share the ramp so they mirror across the hairline. The one level that differs is
+    /// `body`: PingFang HK sets visibly smaller than Nunito at the same point size, so side 2's body is
+    /// 4 pt larger (22 → 26). Display levels stay equal on both faces.
+    enum TextStyle: CaseIterable {
+        /// Countdown digit (132), tabular figures so 3-2-1 hold their centre.
+        case hero
+        /// Hello! / 你好!, Bye! / 拜拜! (88, tracking −1).
+        case display
+        /// G and O on the GO tile (48).
+        case tileGlyph
+        /// The GO tile's "2" index (34, weight 800): the Figma component 1 : 1, the one weight outside
+        /// the bands.
+        case tileIndex
+        /// Phase headlines: Speak now, Listening…, Translating…, Wait, errors, One moment (36).
+        case headline
+        /// Copy and every secondary line (22 on side 1, 26 on side 2). Secondaries dim to 55% in the
+        /// view; the ramp only sets type.
+        case body
+        /// Done / Skip / Retry / End Conversation (18), the Figma `Button 18` style.
+        case button
+        /// Speaker label You / 對方 (15, tracking 3, set in caps by the view).
+        case label
+        /// The Turn / 輪到你 token (13, tracking 2).
+        case token
+
+        func size(for side: Side?) -> CGFloat {
+            switch self {
+            case .hero: return 132
+            case .display: return 88
+            case .tileGlyph: return 48
+            case .tileIndex: return 34
+            case .headline: return 36
+            case .body: return side == .side2 ? 26 : 22
+            case .button: return 18
+            case .label: return 15
+            case .token: return 13
+            }
+        }
+
+        var weight: CGFloat {
+            switch self {
+            case .hero, .display, .tileGlyph, .headline: return 900
+            case .tileIndex: return 800
+            case .body: return 600
+            case .button, .label, .token: return 700
+            }
+        }
+
+        var tracking: CGFloat {
+            switch self {
+            case .display: return -1
+            case .label: return 3
+            case .token: return 2
+            default: return 0
+            }
+        }
     }
 
-    /// Transcript body copy and secondary lines. Nunito SemiBold.
-    static func body(_ size: CGFloat) -> Font {
-        nunito(size, wght: 600)
+    /// The font for a level. Pass `side` for levels that differ between faces (`body`).
+    static func font(_ style: TextStyle, side: Side? = nil) -> Font {
+        var font = nunito(style.size(for: side), wght: style.weight)
+        if style == .hero { font = font.monospacedDigit() }
+        return font
     }
 
-    /// Small all-caps labels (You / 對方, Turn). Nunito Bold.
-    static func label(_ size: CGFloat) -> Font {
-        nunito(size, wght: 700)
-    }
+    /// The transcript line's sizes, largest first: the fluid extension of `body`. A word or two is set
+    /// at 56 and each longer line steps down (~1.15× per step) to the base 28; `transcriptMinimumScale`
+    /// then lets it shrink to ≈ 22 (side 1's body size) before it scrolls. Weight 600 like `body`.
+    static let transcriptLadder: [CGFloat] = [56, 50, 44, 38, 33, 28]
+    static let transcriptMinimumScale: CGFloat = 0.8
 
-    /// Button labels: Nunito Bold, the Figma `Button 18` style.
-    static func button(_ size: CGFloat) -> Font {
-        nunito(size, wght: 700)
+    static func transcript(_ size: CGFloat) -> Font {
+        nunito(size, wght: TextStyle.body.weight)
     }
 
     /// Nunito is the app typeface. It ships as a variable font in `yx/Fonts` (SIL Open Font License,
@@ -136,6 +196,13 @@ extension Color {
     }
 }
 
+extension View {
+    /// Font and tracking for a level of `Theme.TextStyle`; the one way text gets its type.
+    func textStyle(_ style: Theme.TextStyle, side: Side? = nil) -> some View {
+        font(Theme.font(style, side: side)).tracking(style.tracking)
+    }
+}
+
 #Preview("Theme swatches") {
     VStack(spacing: 16) {
         ForEach(
@@ -144,14 +211,45 @@ extension Color {
         ) { name, color in
             HStack {
                 RoundedRectangle(cornerRadius: 12).fill(color).frame(width: 64, height: 44)
-                Text(name).font(Theme.label(16))
+                Text(name).textStyle(.label)
                 Spacer()
             }
         }
-        Text("3").font(Theme.display(96)).foregroundStyle(Theme.green)
-        Text("Hi! Could we get a table for two?").font(Theme.body(22)).foregroundStyle(Theme.ink)
-        Text("WAIT ONE MOMENT").font(Theme.label(14)).foregroundStyle(Theme.red)
     }
     .padding()
     .background(Theme.cream)
+}
+
+/// Every level of the ramp once per face, in that face's colours and language.
+#Preview("Type specimen") {
+    HStack(spacing: 0) {
+        TypeSpecimen(side: .side1)
+        TypeSpecimen(side: .side2)
+    }
+}
+
+private struct TypeSpecimen: View {
+    let side: Side
+
+    var body: some View {
+        let s = side == .side2
+        VStack(alignment: .leading, spacing: 14) {
+            Text("3").textStyle(.hero)
+            Text(s ? "你好!" : "Hello!").textStyle(.display)
+            HStack(spacing: 12) {
+                Text("G").textStyle(.tileGlyph)
+                Text("2").textStyle(.tileIndex)
+            }
+            Text(s ? "請說話" : "Speak now").textStyle(.headline)
+            Text(s ? "請稍候，稍後輪到你" : "You will be speaking first").textStyle(.body, side: side)
+            Text(s ? "請稍候" : "One moment").textStyle(.body, side: side).opacity(0.55)
+            Text(s ? "完成" : "Done").textStyle(.button)
+            Text(s ? "對方" : "You").textStyle(.label).textCase(.uppercase)
+            Text(s ? "輪到你" : "Turn").textStyle(.token)
+        }
+        .foregroundStyle(s ? Theme.onGreen : Theme.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(24)
+        .background(s ? Theme.green : Theme.cream)
+    }
 }

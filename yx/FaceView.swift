@@ -123,7 +123,7 @@ struct FaceView: View {
             }
         case .recording:
             VStack(spacing: 16) {
-                headline(copy.speakNow, secondary: copy.speakNowSecondary, size: 36)
+                headline(copy.speakNow, secondary: copy.speakNowSecondary)
                 micIndicator
             }
         case .listening:
@@ -131,14 +131,14 @@ struct FaceView: View {
                 Image(systemName: "ear")
                     .font(.system(size: 56, weight: .semibold))
                     .symbolEffect(.pulse, isActive: true)
-                headline(copy.listening, secondary: copy.listeningSecondary, size: 36)
+                headline(copy.listening, secondary: copy.listeningSecondary)
             }
         case .translating:
             VStack(spacing: 14) {
                 Image(systemName: "ellipsis.bubble.fill")
                     .font(.system(size: 36, weight: .semibold))
                     .symbolEffect(.variableColor.iterative, isActive: true)
-                headline(copy.translating, secondary: nil, size: 36)
+                headline(copy.translating, secondary: nil)
             }
         case .wait:
             waitPulse
@@ -151,13 +151,13 @@ struct FaceView: View {
                     .foregroundStyle(colors.accent)
                 switch failure {
                 case .noSpeech:
-                    headline(copy.error, secondary: copy.errorSecondary, size: 36)
+                    headline(copy.error, secondary: copy.errorSecondary)
                 case .service:
-                    headline(copy.serviceError, secondary: copy.serviceErrorSecondary, size: 36)
+                    headline(copy.serviceError, secondary: copy.serviceErrorSecondary)
                 }
             }
         case .errorOther:
-            headline(copy.oneMoment, secondary: nil, size: 36)
+            headline(copy.oneMoment, secondary: nil)
                 .opacity(0.7)
         case .ending:
             // The Bye plates are drawn by `ConversationView` over the tile ripple (`ByeTile`), so
@@ -166,12 +166,11 @@ struct FaceView: View {
         }
     }
 
-    /// The idle greeting (Hello! / 你好!): 88 pt display, one line, shrinking to fit the width if a
+    /// The idle greeting (Hello! / 你好!): the `display` level, one line, shrinking to fit the width if a
     /// longer word needs it. `ByeTile` sets the farewell the same way.
     private func bigHeadline(_ text: String) -> some View {
         Text(text)
-            .font(Theme.display(88))
-            .tracking(-1)
+            .textStyle(.display)
             .minimumScaleFactor(0.5)
             .lineLimit(1)
     }
@@ -221,11 +220,11 @@ struct FaceView: View {
     private func copyBlock(_ text: String, secondary: String?) -> some View {
         VStack(spacing: 6) {
             Text(text)
-                .font(Theme.body(copySize))
+                .textStyle(.body, side: side)
                 .multilineTextAlignment(.center)
             if let secondary {
                 Text(secondary)
-                    .font(Theme.body(secondarySize))
+                    .textStyle(.body, side: side)
                     .multilineTextAlignment(.center)
                     .opacity(0.55)
             }
@@ -236,41 +235,36 @@ struct FaceView: View {
 
     // MARK: Pieces
 
-    /// Primary message in this face's language, with an optional small line in the other language.
-    private func headline(_ text: String, secondary: String?, size: CGFloat = 30) -> some View {
+    /// Primary message at the `headline` level, with an optional dimmed `body` line beneath.
+    private func headline(_ text: String, secondary: String?) -> some View {
         VStack(spacing: 8) {
             Text(text)
-                .font(Theme.display(size))
+                .textStyle(.headline)
                 .multilineTextAlignment(.center)
             if let secondary {
                 Text(secondary)
-                    .font(Theme.body(secondarySize))
+                    .textStyle(.body, side: side)
                     .multilineTextAlignment(.center)
                     .opacity(0.55)
             }
         }
     }
 
-    /// Side 2 carries no English, so its lines get the room the translation used to take.
-    private var copySize: CGFloat { side == .side2 ? 26 : 22 }
-    /// Every secondary line ("They're speaking", 請稍候, …) shares this size on a face.
-    private var secondarySize: CGFloat { side == .side2 ? 27 : 22 }
 
     private func label(_ text: String) -> some View {
         Text(text)
-            .font(Theme.label(15))
-            .tracking(3)
+            .textStyle(.label)
             .textCase(.uppercase)
     }
 
-    /// Full-width button, Nunito Bold 18, 20 pt corners; two of them in an `HStack` split the width
-    /// evenly. Primary is the foundation green on cream / cream on green; secondary is the Figma
+    /// Full-width button, the `button` level (Nunito Bold 18), 20 pt corners; two of them in an
+    /// `HStack` split the width evenly. Primary is the foundation green on cream / cream on green; secondary is the Figma
     /// `Button` sheet's tint (see `FaceColors`). Pressing darkens the fill ~11% and shrinks the button
     /// to 98% (`FaceButtonStyle`), so a held button reads as pushed, not disabled.
     private func faceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(Theme.button(18))
+                .textStyle(.button)
                 .lineLimit(1)
         }
         .buttonStyle(FaceButtonStyle(
@@ -286,8 +280,7 @@ struct FaceView: View {
         ZStack {
             if let value {
                 Text(String(value))
-                    .font(Theme.display(132))
-                    .monospacedDigit()
+                    .textStyle(.hero)
                     .id(value)
                     .transition(.asymmetric(
                         insertion: .opacity.combined(with: .scale(scale: 0.92)),
@@ -315,7 +308,7 @@ struct FaceView: View {
 
     private var waitPulse: some View {
         PhaseAnimator([false, true]) { pulsing in
-            headline(copy.wait, secondary: copy.waitSecondary, size: 34)
+            headline(copy.wait, secondary: copy.waitSecondary)
                 .scaleEffect(pulsing ? 1.05 : 1)
                 .opacity(pulsing ? 1 : 0.55)
         } animation: { _ in
@@ -388,7 +381,7 @@ struct FaceView: View {
 
     private func transcriptText(size: CGFloat) -> some View {
         Text(line?.text(for: side) ?? "")
-            .font(Theme.body(size))
+            .font(Theme.transcript(size))
             .multilineTextAlignment(.center)
     }
 
@@ -411,11 +404,11 @@ struct FaceView: View {
         return smallest <= textRoom + 0.5 ? .shrunk(height: textRoom) : .scrolling(height: textRoom)
     }
 
-    /// Type sizes for the line, largest first; the last is the base size that longer lines settle at.
-    private let transcriptSizes: [CGFloat] = [56, 50, 44, 38, 33, 28]
+    /// The ramp's transcript ladder, largest first; the last is the base size longer lines settle at.
+    private var transcriptSizes: [CGFloat] { Theme.transcriptLadder }
     private var transcriptBaseSize: CGFloat { transcriptSizes[transcriptSizes.count - 1] }
     /// The base size may shrink this far (≈22 pt) before the line scrolls instead.
-    private let transcriptMinimumScale: CGFloat = 0.8
+    private var transcriptMinimumScale: CGFloat { Theme.transcriptMinimumScale }
     private var transcriptSmallestSize: CGFloat { transcriptBaseSize * transcriptMinimumScale }
     private let transcriptPadding: CGFloat = 24
     private let transcriptLabelGap: CGFloat = 10
@@ -436,7 +429,7 @@ struct FaceView: View {
     private var turnToken: some View {
         HStack(spacing: 7) {
             Circle().fill(Theme.red).frame(width: 9, height: 9)
-            Text(copy.turn).font(Theme.label(13)).tracking(2)
+            Text(copy.turn).textStyle(.token)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
