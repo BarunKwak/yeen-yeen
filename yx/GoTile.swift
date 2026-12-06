@@ -39,6 +39,7 @@ struct GoTile: View {
             }
         } label: {
             face
+                .tilePressShade(shape)
                 // Flatten first: without this, `.shadow` is cast by every layer of the face on its
                 // own, so the "2", the circle strokes and the letters each grow a halo.
                 .compositingGroup()

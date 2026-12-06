@@ -265,22 +265,19 @@ struct FaceView: View {
 
     /// Full-width button, Nunito Bold 18, 20 pt corners; two of them in an `HStack` split the width
     /// evenly. Primary is the foundation green on cream / cream on green; secondary is the Figma
-    /// `Button` sheet's tint (see `FaceColors`).
+    /// `Button` sheet's tint (see `FaceColors`). Pressing darkens the fill ~11% and shrinks the button
+    /// to 98% (`FaceButtonStyle`), so a held button reads as pushed, not disabled.
     private func faceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
                 .font(Theme.button(18))
                 .lineLimit(1)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
-                .frame(maxWidth: .infinity)
-                .background(
-                    RoundedRectangle(cornerRadius: Theme.buttonCornerRadius, style: .continuous)
-                        .fill(prominent ? colors.buttonFill : colors.card)
-                )
-                .foregroundStyle(prominent ? colors.buttonText : colors.foreground)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(FaceButtonStyle(
+            fill: prominent ? colors.buttonFill : colors.card,
+            pressedFill: prominent ? colors.buttonFillPressed : colors.cardPressed,
+            foreground: prominent ? colors.buttonText : colors.foreground
+        ))
     }
 
     /// Big "3, 2, 1". Each digit fades out exactly where it stood (no slide); the next fades in with a
@@ -613,6 +610,10 @@ private struct FaceColors {
     let micIcon: Color
     let buttonFill: Color
     let buttonText: Color
+    /// Pressed fills, about 11% darker than `buttonFill` / `card` (see `FaceButtonStyle`). On green,
+    /// darker means *less* cream over the face, so the secondary tint drops rather than rises.
+    let buttonFillPressed: Color
+    let cardPressed: Color
 
     static func forSide(_ side: Side) -> FaceColors {
         switch side {
@@ -625,7 +626,9 @@ private struct FaceColors {
                 micCard: Theme.green.opacity(0.08),
                 micIcon: Theme.ink,
                 buttonFill: Theme.green,
-                buttonText: Theme.cream
+                buttonText: Theme.cream,
+                buttonFillPressed: Theme.greenPressed,
+                cardPressed: Theme.green.opacity(0.18)
             )
         case .side2:
             return FaceColors(
@@ -636,9 +639,35 @@ private struct FaceColors {
                 micCard: Theme.cream,
                 micIcon: Theme.green,
                 buttonFill: Theme.cream,
-                buttonText: Theme.green
+                buttonText: Theme.green,
+                buttonFillPressed: Theme.creamPressed,
+                cardPressed: Theme.cream.opacity(0.06)
             )
         }
+    }
+}
+
+/// The face buttons' plate and press. Finger down: the fill goes to `pressedFill` (~11% darker) and
+/// the button shrinks to 98%, both over 100 ms, and back on release; the text keeps its colour. Driven
+/// by `isPressed`, so it works the same under a thumb as a pointer. (`.plain` faded the whole button on
+/// press, which is what a disabled control looks like.)
+private struct FaceButtonStyle: ButtonStyle {
+    let fill: Color
+    let pressedFill: Color
+    let foreground: Color
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity)
+            .background(
+                RoundedRectangle(cornerRadius: Theme.buttonCornerRadius, style: .continuous)
+                    .fill(configuration.isPressed ? pressedFill : fill)
+            )
+            .foregroundStyle(foreground)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
     }
 }
 

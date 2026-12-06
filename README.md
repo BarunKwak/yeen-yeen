@@ -92,7 +92,10 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   from the long edges and 12 pt in from the face's outer edge, each on top of that edge's safe-area inset
   (so both bars sit the same distance from their hardware):
   foundation green / cream for primary on cream, cream / green for primary on green, green 8% / cream
-  12% for secondary. `LottieView` (unused since the tile ripple replaced the mahjong fall) fails soft until real assets are added.
+  12% for secondary. Holding any of them darkens the fill about 11% and shrinks it to 98% over 100 ms
+  (`FaceButtonStyle`), so a pressed button reads as pushed in rather than greyed out; the tile-style
+  buttons (GO, Pause / Play, End Conversation, the Bye plates) keep their sink and take the same shade
+  (`TilePressStyle` + `tilePressShade`). `LottieView` (unused since the tile ripple replaced the mahjong fall) fails soft until real assets are added.
   `SoundPlayer` synthesizes plain stand-in cues (ticks, beeps, noise bursts) for any cue without a
   bundled file; drop in real files named after `SoundPlayer.Cue` and they take over.
 - `SpeechRecorder` meters the microphone while recording; the bars under the mic follow the level and

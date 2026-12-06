@@ -33,6 +33,7 @@ struct SeamTile: View {
             action()
         } label: {
             face
+                .tilePressShade(RoundedRectangle(cornerRadius: Theme.buttonCornerRadius, style: .continuous))
                 .rotationEffect(.degrees(tilt))
                 .compositingGroup()
                 .padding(.horizontal, 24)
@@ -200,14 +201,54 @@ struct RoundedTriangle: Shape {
     }
 }
 
-/// Finger down: the tile sinks into the table (0.97, 2 pt down). Shared by the GO tile and the
-/// pause / play tile so every tile on the seam feels the same under the thumb.
+/// Finger down: the tile sinks into the table (0.97, 2 pt down) and its face goes about 11% darker.
+/// Shared by the GO tile, the pause / play tile, End Conversation and the Bye plates, so every tile
+/// feels the same under the thumb. The style only knows the press; each tile shades its own plate
+/// with `tilePressShade(_:)` (the GO and pause tiles pad their labels for a bigger tap target, so a
+/// wash over the whole label would show around the plate).
 struct TilePressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            .environment(\.tilePressed, configuration.isPressed)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 2 : 0)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+    }
+}
+
+private struct TilePressedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether the enclosing `TilePressStyle` button is held down.
+    var tilePressed: Bool {
+        get { self[TilePressedKey.self] }
+        set { self[TilePressedKey.self] = newValue }
+    }
+}
+
+/// A black wash (11%) over `shape` while the enclosing `TilePressStyle` button is pressed, in and out
+/// over 100 ms. The glyph on the plate darkens by the same factor, so its contrast holds.
+private struct TilePressShade<S: Shape>: ViewModifier {
+    @Environment(\.tilePressed) private var pressed
+    let shape: S
+
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                shape
+                    .fill(.black.opacity(pressed ? 0.11 : 0))
+                    .allowsHitTesting(false)
+            }
+            .animation(.easeOut(duration: 0.1), value: pressed)
+    }
+}
+
+extension View {
+    /// Darkens this plate about 11% while the enclosing `TilePressStyle` button is held.
+    func tilePressShade<S: Shape>(_ shape: S) -> some View {
+        modifier(TilePressShade(shape: shape))
     }
 }
 

@@ -163,6 +163,7 @@ struct ByeTile: View {
                         shape.fill(Theme.cream)
                     }
                 }
+                .tilePressShade(shape)
                 .contentShape(shape)
         }
         .buttonStyle(TilePressStyle())

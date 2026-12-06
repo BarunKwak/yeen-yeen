@@ -209,6 +209,7 @@ struct ConversationView: View {
                     }
                 }
                 .foregroundStyle(Theme.cream)
+                .tilePressShade(RoundedRectangle(cornerRadius: Theme.buttonCornerRadius, style: .continuous))
         }
         .buttonStyle(TilePressStyle())
         .accessibilityHint("Ends the conversation")
