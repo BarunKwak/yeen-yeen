@@ -207,12 +207,16 @@ struct RoundedTriangle: Shape {
 /// with `tilePressShade(_:)` (the GO and pause tiles pad their labels for a bigger tap target, so a
 /// wash over the whole label would show around the plate).
 struct TilePressStyle: ButtonStyle {
+    /// Every press clacks except End Conversation, which has the shuffle instead.
+    var clacks = true
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .environment(\.tilePressed, configuration.isPressed)
             .scaleEffect(configuration.isPressed ? 0.97 : 1)
             .offset(y: configuration.isPressed ? 2 : 0)
             .animation(.easeOut(duration: 0.1), value: configuration.isPressed)
+            .pressSound(isPressed: configuration.isPressed && clacks)
     }
 }
 

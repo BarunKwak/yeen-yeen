@@ -1,19 +1,20 @@
 import AVFoundation
 import Foundation
+import SwiftUI
 
 /// Plays short named cues. When no file is bundled for a cue, a small synthesized stand-in plays
 /// instead, so the app has feedback before designed sounds exist.
 ///
-/// Expected bundled filenames (add them to the `yx` folder, e.g. `yx/Resources/Sounds/`, and they are
-/// picked up automatically). Any of `.caf`, `.wav`, `.m4a`, `.mp3` works; the first match wins:
+/// Bundled cues live in `yx/` (any of `.caf`, `.wav`, `.m4a`, `.mp3` works; the first match wins):
 ///
-///   - shuffle.caf        mahjong tiles being shuffled: conversation start / end
+///   - clack.caf          one mahjong tile placed: every button press (`ButtonPressSound`)
+///   - shuffle.caf        tiles being shuffled: loops for as long as the end screen is up
 ///   - pong.caf           a tile being claimed: recording starts
-///   - clack.caf          a tile placed on the table: transcript appears
 ///   - countdownBeep.caf  one tick of the "3, 2, 1" countdown
-///   - tick.caf           soft click, once per face while the seam die counts 5, 4, 3, 2, 1
+///   - tick.caf           soft click, once per face while the seam tile counts 5, 4, 3, 2, 1
 ///
-/// TODO(audio): drop the real files in. No code changes needed as long as the names match `Cue.rawValue`.
+/// `clack` and `shuffle` are cut from real recordings by `tools/process_sounds.py` (the raw mp3s are in
+/// `tools/sound-source/`); the others are still synthesized stand-ins.
 final class SoundPlayer {
     enum Cue: String, CaseIterable {
         case shuffle
@@ -23,6 +24,9 @@ final class SoundPlayer {
         case tick
 
         var fileName: String { rawValue }
+
+        /// Plays until stopped; the shuffle file is cross-faded to loop with no seam.
+        var loops: Bool { self == .shuffle }
     }
 
     static let shared = SoundPlayer()
@@ -33,6 +37,7 @@ final class SoundPlayer {
     private let bundle: Bundle
     private let fileExtensions = ["caf", "wav", "m4a", "mp3"]
     private var players: [Cue: AVAudioPlayer] = [:]
+    private var playGeneration: [Cue: Int] = [:]
 
     init(bundle: Bundle = .main) {
         self.bundle = bundle
@@ -45,10 +50,38 @@ final class SoundPlayer {
         Cue.allCases.forEach { _ = player(for: $0) }
     }
 
-    func play(_ cue: Cue) {
+    /// - Parameter fadeIn: seconds to ramp the volume up from silence; a looping cue starts mid-texture,
+    ///   so it eases in rather than starting abruptly.
+    func play(_ cue: Cue, fadeIn: TimeInterval = 0) {
         guard isEnabled, let player = player(for: cue) else { return }
+        playGeneration[cue, default: 0] += 1
+        player.numberOfLoops = cue.loops ? -1 : 0
         player.currentTime = 0
-        player.play()
+        if fadeIn > 0 {
+            player.volume = 0
+            player.play()
+            player.setVolume(1, fadeDuration: fadeIn)
+        } else {
+            player.volume = 1
+            player.play()
+        }
+    }
+
+    /// Stops a cue, optionally fading out first so a looping cue doesn't cut off.
+    func stop(_ cue: Cue, fadeOut: TimeInterval = 0) {
+        guard let player = players[cue], player.isPlaying else { return }
+        playGeneration[cue, default: 0] += 1
+        guard fadeOut > 0 else {
+            player.stop()
+            return
+        }
+        let generation = playGeneration[cue]
+        player.setVolume(0, fadeDuration: fadeOut)
+        DispatchQueue.main.asyncAfter(deadline: .now() + fadeOut) { [weak self, weak player] in
+            // A newer play() or stop() owns the player now; leave it alone.
+            guard self?.playGeneration[cue] == generation else { return }
+            player?.stop()
+        }
     }
 
     func stopAll() {
@@ -163,5 +196,24 @@ enum CueSynth {
         append(UInt32(pcm.count))
         data.append(pcm)
         return data
+    }
+}
+
+/// The press sound shared by every button style: one clack the moment a finger lands, so it lines up
+/// with the tile sinking. Driven by `isPressed` like the visual press.
+private struct ButtonPressSound: ViewModifier {
+    let isPressed: Bool
+
+    func body(content: Content) -> some View {
+        content.onChange(of: isPressed) { _, pressed in
+            if pressed { SoundPlayer.shared.play(.clack) }
+        }
+    }
+}
+
+extension View {
+    /// Plays the clack when `isPressed` turns true.
+    func pressSound(isPressed: Bool) -> some View {
+        modifier(ButtonPressSound(isPressed: isPressed))
     }
 }

@@ -122,6 +122,7 @@ final class ConversationViewModel {
         timeScale: Double = 1
     ) {
         self.sounds = sounds
+        sounds.preload()
         self.recorder = recorder
         self.service = service ?? MockTranslationService(delay: .seconds(1.5 * timeScale))
         self.autoAdvances = autoAdvances
@@ -248,6 +249,10 @@ final class ConversationViewModel {
             lastAudio = recorder.stop()
         }
 
+        if state == .ending && newState != .ending {
+            sounds.stop(.shuffle, fadeOut: 0.3)
+        }
+
         state = newState
         phaseTimer = Self.phaseTimer(for: newState, timeScale: timeScale)
         apply(entering: newState)
@@ -356,10 +361,8 @@ final class ConversationViewModel {
 
     private func playCue(entering newState: ConversationState) {
         switch newState {
-        case .intro: sounds.play(.shuffle)
         case .recordingSide1: sounds.play(.pong)
-        case .showingTranscriptSide1, .showingTranscriptSide2: sounds.play(.clack)
-        case .ending: sounds.play(.shuffle)
+        case .ending: sounds.play(.shuffle, fadeIn: 0.15)
         default: break
         }
     }

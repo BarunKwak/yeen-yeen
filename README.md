@@ -104,8 +104,13 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   (`FaceButtonStyle`), so a pressed button reads as pushed in rather than greyed out; the tile-style
   buttons (GO, Pause / Play, End Conversation, the Bye plates) keep their sink and take the same shade
   (`TilePressStyle` + `tilePressShade`). `LottieView` (unused since the tile ripple replaced the mahjong fall) fails soft until real assets are added.
-  `SoundPlayer` synthesizes plain stand-in cues (ticks, beeps, noise bursts) for any cue without a
-  bundled file; drop in real files named after `SoundPlayer.Cue` and they take over.
+  `SoundPlayer` plays the bundled cue named after each `SoundPlayer.Cue` and synthesizes a plain
+  stand-in for any without a file. `clack.caf` (one real mahjong clack) plays on the touch-down of every
+  button; `shuffle.caf` (real tiles, cross-faded to loop seamlessly) plays only on End Conversation and
+  loops for as long as the end screen is up, fading in and out; the countdown, tick and recording
+  cues are unchanged. Both are cut from the raw recordings in `tools/sound-source/` by
+  `python3 tools/process_sounds.py` (needs ffmpeg and numpy): rumble filtered out, the clack trimmed to
+  the hit with its 2 to 5 kHz click lifted, and both matched to the same loudest-100-ms level.
 - `SpeechRecorder` meters the microphone while recording; the bars under the mic follow the level and
   a recording that never rises above the noise floor is reported as "Couldn't hear that" without a
   round trip. Service failures (network, HTTP, bad reply) say "Couldn't translate that" instead.
