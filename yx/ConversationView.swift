@@ -381,6 +381,8 @@ struct FaceInsets: Equatable {
 
 // MARK: - Previews
 
+// `ConversationViewModel.preview` is DEBUG-only, so these must be too or Release (Archive) fails.
+#if DEBUG
 #Preview("Idle") {
     ConversationView(model: .preview(.idle))
 }
@@ -428,6 +430,7 @@ struct FaceInsets: Equatable {
 #Preview("Live loop (scripted)") {
     ConversationView(model: ConversationViewModel(sounds: SoundPlayer(bundle: .main), recorder: NoopRecorder()))
 }
+#endif
 
 /// Pops a view in from its own centre: a quick fade over a springy scale from a third of its size,
 /// overshooting a touch before settling. Opacity and scale run on their own curves (the fade is short
