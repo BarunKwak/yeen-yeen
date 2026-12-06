@@ -68,43 +68,52 @@ struct FloorTileView: View {
 /// per-tile state; the timeline pauses once the last tile has landed.
 struct TileRipple: View {
     /// Delay between one diagonal of tiles and the next.
-    var step: TimeInterval = 0.055
+    static let step: TimeInterval = 0.055
     /// How long each tile takes to land (scale 0.6 → 1, opacity 0 → 1).
-    var landing: TimeInterval = 0.28
+    static let landing: TimeInterval = 0.28
+
+    /// When the last tile has landed on a floor of this size: the bottom-right tile is
+    /// `cols + rows − 2` diagonals from the top-left one (about 20 on a phone, so ~1.4 s).
+    static func settleTime(for size: CGSize) -> TimeInterval {
+        let cols = ceil(size.width / FloorTile.size)
+        let rows = ceil(size.height / FloorTile.size)
+        return max(0, cols + rows - 2) * step + landing
+    }
 
     @State private var start = Date()
     @State private var finished = false
 
     var body: some View {
-        TimelineView(.animation(paused: finished)) { timeline in
-            Canvas { context, size in
-                let elapsed = timeline.date.timeIntervalSince(start)
-                let tile = FloorTile.size
-                let cols = Int(ceil(size.width / tile))
-                let rows = Int(ceil(size.height / tile))
-                for row in 0..<rows {
-                    for col in 0..<cols {
-                        let progress = min(max((elapsed - Double(col + row) * step) / landing, 0), 1)
-                        guard progress > 0 else { continue }
-                        let eased = 1 - pow(1 - progress, 3)
-                        let rect = CGRect(x: CGFloat(col) * tile, y: CGFloat(row) * tile, width: tile, height: tile)
-                        var tileContext = context
-                        tileContext.opacity = eased
-                        let scale = 0.6 + 0.4 * eased
-                        tileContext.translateBy(x: rect.midX, y: rect.midY)
-                        tileContext.scaleBy(x: scale, y: scale)
-                        tileContext.translateBy(x: -rect.midX, y: -rect.midY)
-                        FloorTile.draw(in: &tileContext, rect: rect)
+        GeometryReader { geometry in
+            TimelineView(.animation(paused: finished)) { timeline in
+                Canvas { context, size in
+                    let elapsed = timeline.date.timeIntervalSince(start)
+                    let tile = FloorTile.size
+                    let cols = Int(ceil(size.width / tile))
+                    let rows = Int(ceil(size.height / tile))
+                    for row in 0..<rows {
+                        for col in 0..<cols {
+                            let progress = min(max((elapsed - Double(col + row) * Self.step) / Self.landing, 0), 1)
+                            guard progress > 0 else { continue }
+                            let eased = 1 - pow(1 - progress, 3)
+                            let rect = CGRect(x: CGFloat(col) * tile, y: CGFloat(row) * tile, width: tile, height: tile)
+                            var tileContext = context
+                            tileContext.opacity = eased
+                            let scale = 0.6 + 0.4 * eased
+                            tileContext.translateBy(x: rect.midX, y: rect.midY)
+                            tileContext.scaleBy(x: scale, y: scale)
+                            tileContext.translateBy(x: -rect.midX, y: -rect.midY)
+                            FloorTile.draw(in: &tileContext, rect: rect)
+                        }
                     }
                 }
             }
+            .task(id: geometry.size) {
+                try? await Task.sleep(for: .seconds(Self.settleTime(for: geometry.size) + 0.1))
+                finished = true
+            }
         }
         .onAppear { start = Date() }
-        .task {
-            // Generous: the last diagonal is (cols + rows − 2) steps away, about 20 on a phone.
-            try? await Task.sleep(for: .seconds(step * 60 + landing + 0.1))
-            finished = true
-        }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -119,11 +128,11 @@ struct TileRipple: View {
 /// screen is up, so it reads as a tile someone just set down rather than a label.
 struct ByeTile: View {
     let text: String
-    let action: () -> Void
-    /// Wait before the first rock, so it lands after the plate has faded in.
+    /// Wait before the first rock, so it lands after the plate has popped in.
     var firstRock: TimeInterval = 1.0
     /// Pause between rocks after that.
     var rockEvery: TimeInterval = 2.2
+    let action: () -> Void
 
     @State private var taps = 0
     @State private var tilt = 0.0
@@ -195,10 +204,10 @@ struct ByeTile: View {
         }
         TileRipple()
         VStack(spacing: 0) {
-            ByeTile(text: "拜拜!", action: {})
+            ByeTile(text: "拜拜!", firstRock: 2.4, action: {})
                 .frame(maxHeight: .infinity)
                 .rotationEffect(.degrees(180))
-            ByeTile(text: "Bye!", action: {})
+            ByeTile(text: "Bye!", firstRock: 2.4, action: {})
                 .frame(maxHeight: .infinity)
         }
     }

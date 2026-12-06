@@ -13,6 +13,8 @@ struct ConversationView: View {
     @State private var byePlatesShown = false
     /// How far each Bye plate moves from the middle of its face towards the hairline.
     private static let byeTowardSeam: CGFloat = 70
+    /// How long before the ripple's last tile lands the Bye plates start popping in.
+    private static let byeLead: TimeInterval = 0.35
     @Namespace private var namespace
 
     private let orientationChanges = NotificationCenter.default
@@ -92,7 +94,7 @@ struct ConversationView: View {
             if model.state == .ending {
                 TileRipple()
                     .transition(.opacity)
-                byePlates(faceHeight: faceHeight, insets: insets)
+                byePlates(faceHeight: faceHeight, insets: insets, screen: size)
                     .transition(.opacity)
             }
 
@@ -126,30 +128,29 @@ struct ConversationView: View {
 
     /// One Bye plate per face, rotated with its face for side 2. Each sits `byeTowardSeam` closer to
     /// the hairline than the middle of its half, so the pair reads as one farewell rather than two
-    /// far-apart labels. They fade and scale in a beat after the ripple starts.
-    private func byePlates(faceHeight: CGFloat, insets: FaceInsets) -> some View {
+    /// far-apart labels. Each pops in from its own centre just before the last floor tile lands.
+    private func byePlates(faceHeight: CGFloat, insets: FaceInsets, screen: CGSize) -> some View {
         // In each face's own (upright) space the seam is at the top, so a bottom padding of twice the
         // shift moves the centred plate up by the shift.
         let towardSeam = 2 * Self.byeTowardSeam
+        // The pop starts `byeLead` before the ripple's last tile lands and takes about that long, so
+        // the plates settle as the floor does.
+        let popAt = max(0.2, TileRipple.settleTime(for: screen) - Self.byeLead)
         return VStack(spacing: 0) {
-            ByeTile(text: FaceCopy.forSide(.side2).bye) { model.reset() }
+            ByeTile(text: FaceCopy.forSide(.side2).bye, firstRock: popAt + 1.0) { model.reset() }
+                .modifier(PopIn(shown: byePlatesShown, delay: popAt))
                 .padding(.horizontal, Theme.facePadding + insets.side2.horizontal)
                 .padding(.bottom, towardSeam)
                 .frame(height: faceHeight)
                 .rotationEffect(.degrees(180))
             Color.clear.frame(height: 1)
-            ByeTile(text: FaceCopy.forSide(.side1).bye) { model.reset() }
+            ByeTile(text: FaceCopy.forSide(.side1).bye, firstRock: popAt + 1.0) { model.reset() }
+                .modifier(PopIn(shown: byePlatesShown, delay: popAt))
                 .padding(.horizontal, Theme.facePadding + insets.side1.horizontal)
                 .padding(.bottom, towardSeam)
                 .frame(height: faceHeight)
         }
-        .opacity(byePlatesShown ? 1 : 0)
-        .scaleEffect(byePlatesShown ? 1 : 0.92)
-        .onAppear {
-            withAnimation(.spring(response: 0.4, dampingFraction: 0.75).delay(0.6)) {
-                byePlatesShown = true
-            }
-        }
+        .onAppear { byePlatesShown = true }
         .onDisappear { byePlatesShown = false }
     }
 
@@ -425,4 +426,20 @@ struct FaceInsets: Equatable {
 
 #Preview("Live loop (scripted)") {
     ConversationView(model: ConversationViewModel(sounds: SoundPlayer(bundle: .main), recorder: NoopRecorder()))
+}
+
+/// Pops a view in from its own centre: a quick fade over a springy scale from a third of its size,
+/// overshooting a touch before settling. Opacity and scale run on their own curves (the fade is short
+/// so the spring's overshoot never shows as a flash), both after `delay`.
+private struct PopIn: ViewModifier {
+    let shown: Bool
+    let delay: TimeInterval
+
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(shown ? 1 : 0.3)
+            .animation(.spring(response: 0.42, dampingFraction: 0.6).delay(delay), value: shown)
+            .opacity(shown ? 1 : 0)
+            .animation(.easeOut(duration: 0.16).delay(delay), value: shown)
+    }
 }
