@@ -208,7 +208,7 @@ private struct OnDeviceTranslationModifier: ViewModifier {
 private struct OnDeviceTranslationTaskModifier: ViewModifier {
     func body(content: Content) -> some View {
         @Bindable var translator = AppleTranslationService.shared.translator
-        content.translationTask($translator.configuration) { session in
+        content.translationTask(translator.configuration) { session in
             await translator.run(session)
         }
     }
