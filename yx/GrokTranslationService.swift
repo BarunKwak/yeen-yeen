@@ -29,7 +29,11 @@ struct GrokTranslationService: TranslationService {
             let cantonese = try await render(transcript, as: Prompt.englishToCantonese)
             return TranslatedTurn(transcript: transcript, translation: cantonese)
         case .side2:
-            let english = try await render(transcript, as: Prompt.cantoneseToEnglish)
+            let english = try await render(
+                transcript,
+                as: Prompt.cantoneseToEnglish,
+                demonstratedBy: Prompt.cantoneseExample
+            )
             return TranslatedTurn(transcript: transcript, translation: english)
         }
     }
@@ -41,13 +45,13 @@ struct GrokTranslationService: TranslationService {
         let boundary = "yx-\(UUID().uuidString)"
         var body = Data()
         func field(_ name: String, _ value: String) {
-            body.append(utf8("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n"))
+            body.append(Self.utf8("--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n"))
         }
         field("model", "grok-voice-transcribe-2.0")
         field("language", language)
-        body.append(utf8("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"turn.wav\"\r\nContent-Type: audio/wav\r\n\r\n"))
+        body.append(Self.utf8("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"turn.wav\"\r\nContent-Type: audio/wav\r\n\r\n"))
         body.append(audio.data)
-        body.append(utf8("\r\n--\(boundary)--\r\n"))
+        body.append(Self.utf8("\r\n--\(boundary)--\r\n"))
 
         var request = URLRequest(url: speechEndpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
@@ -66,14 +70,26 @@ struct GrokTranslationService: TranslationService {
 
     // MARK: Translation
 
-    private func render(_ transcript: String, as instruction: String) async throws -> String {
+    /// `example` is one finished exchange shown before the line to translate, so the model
+    /// copies that wording. Used for Cantonese, where a Hong Kong name is not the sum of its characters.
+    private func render(
+        _ transcript: String,
+        as instruction: String,
+        demonstratedBy example: (said: String, means: String)? = nil
+    ) async throws -> String {
+        var messages: [[String: String]] = [
+            ["role": "system", "content": instruction],
+        ]
+        if let example {
+            messages.append(["role": "user", "content": example.said])
+            messages.append(["role": "assistant", "content": example.means])
+        }
+        messages.append(["role": "user", "content": transcript])
+
         let payload: [String: Any] = [
             "model": model,
             "temperature": 0.2,
-            "messages": [
-                ["role": "system", "content": instruction],
-                ["role": "user", "content": transcript],
-            ],
+            "messages": messages,
         ]
         var request = URLRequest(url: chatEndpoint, timeoutInterval: timeout)
         request.httpMethod = "POST"
@@ -116,8 +132,22 @@ struct GrokTranslationService: TranslationService {
 
         static let cantoneseToEnglish = """
         You are interpreting for an English speaker. The user message is Cantonese, written the way \
-        it was spoken. Reply with only the same meaning in natural spoken English. Do not add \
-        quotes, labels, or explanation.
+        it was spoken in Hong Kong. Reply with only the same meaning in natural spoken English.
+
+        Say what was said. Do not add a meal, a time of day, or a plan that was not spoken. \
+        Keep "want" as "want".
+
+        Hong Kong names are names. 西多士 and 西式多士 are French toast. 菠蘿包 is a pineapple bun. \
+        奶茶 is milk tea. 的士 is a taxi.
+
+        A sample exchange comes before the line to translate. Match its wording. Translate only \
+        the last message. Do not add quotes, labels, or explanation.
         """
+
+        /// 西多士 read character by character becomes "western toast", and the model then invents breakfast.
+        static let cantoneseExample = (
+            said: "聽日我想食西多士",
+            means: "Tomorrow I want to eat French toast."
+        )
     }
 }
