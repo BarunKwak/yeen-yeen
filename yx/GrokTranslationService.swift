@@ -67,13 +67,9 @@ struct GrokTranslationService: TranslationService {
     // MARK: Translation
 
     private func render(_ transcript: String, as instruction: String) async throws -> String {
-        // grok-4.7 thinks at "high" unless told otherwise, and that think outlasts this request.
-        // The screen then stays on Translating… and ends on an error, with no line shown.
         let payload: [String: Any] = [
             "model": model,
             "temperature": 0.2,
-            "reasoning_effort": "low",
-            "max_tokens": 200,
             "messages": [
                 ["role": "system", "content": instruction],
                 ["role": "user", "content": transcript],
