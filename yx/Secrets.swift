@@ -3,10 +3,14 @@ import Foundation
 /// Reads `yx/Secrets.plist`, which is gitignored. Copy `Secrets.example.plist` from the repo root to
 /// `yx/Secrets.plist` and fill in `OPENAI_API_KEY`; the synchronized group bundles it automatically.
 ///
-/// With no key the app runs the scripted mock pipeline, so design work never needs one.
+/// The live pipeline no longer reads this file. `ConversationViewModel.live()` uses on-device
+/// Apple speech recognition and translation, which works in Hong Kong and needs no key.
+/// `OpenAITranslationService` is still available for a build used somewhere OpenAI serves;
+/// constructing it needs the key below.
 ///
-/// TODO(security): the key ships inside the app bundle. Fine for your own device; before anyone
-/// else installs a build, move the OpenAI call behind a small proxy and delete the key from the app.
+/// TODO(security): a key pasted here ships inside the app bundle. Fine for your own device; before
+/// anyone else installs a build that calls OpenAI, move that call behind a small proxy and delete
+/// the key from the app.
 enum Secrets {
     static let openAIKey: String? = value("OPENAI_API_KEY")
     static let openAIModel: String? = value("OPENAI_MODEL")
@@ -24,24 +28,16 @@ enum Secrets {
 }
 
 extension ConversationViewModel {
-    /// The app's real model: microphone recorder plus the OpenAI pipeline when a key is configured,
-    /// otherwise the scripted mock.
+    /// The app's real model: microphone recorder plus on-device recognition and translation.
     static func live() -> ConversationViewModel {
-        let service: TranslationService?
-        if let key = Secrets.openAIKey {
-            var openAI = OpenAITranslationService(apiKey: key)
-            if let model = Secrets.openAIModel { openAI.model = model }
-            service = openAI
-        } else {
-            service = nil
-        }
-        return ConversationViewModel(
+        ConversationViewModel(
             sounds: .shared,
             recorder: SpeechRecorder(),
-            service: service
+            service: AppleTranslationService.shared
         )
     }
 
-    /// `true` when real audio is being sent to OpenAI rather than the script being replayed.
-    static var isLivePipelineConfigured: Bool { Secrets.openAIKey != nil }
+    /// The shipping app recognizes and translates on device, so the debug "mock" tag stays hidden.
+    /// The scripted mock is still what you get by passing `service: nil`.
+    static var isLivePipelineConfigured: Bool { true }
 }

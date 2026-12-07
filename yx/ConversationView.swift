@@ -51,10 +51,12 @@ struct ConversationView: View {
         .background(Theme.cream.ignoresSafeArea())
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        .onDeviceTranslation()
         .onAppear {
             UIDevice.current.beginGeneratingDeviceOrientationNotifications()
             updateRotation(for: UIDevice.current.orientation)
             model.prepareAudio()
+            AppleTranslationService.shared.prepare()
         }
         .onReceive(orientationChanges) { _ in
             updateRotation(for: UIDevice.current.orientation)

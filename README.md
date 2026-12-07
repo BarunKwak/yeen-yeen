@@ -1,30 +1,23 @@
 # yx
 
 Two-sided conversation app for iOS 17+. The conversation loop is real: each turn is recorded from the
-microphone and sent, in one call, to an audio-capable OpenAI chat model that returns the transcript and
-the translation. Without an API key the app replays a scripted conversation instead, so the UI can be
-worked on without one. No persistence or summary screen yet.
+microphone, recognized on the phone (English or Cantonese), and translated on the phone into
+Traditional Chinese or English. That works in Hong Kong and needs no API key. The first turn in each
+direction may ask to download Apple's language packs. A scripted mock is still available by
+constructing the model with no translation service. No persistence or summary screen yet.
 
 ## Run
 
 1. Open `yx.xcodeproj` in Xcode 16 or newer.
 2. Let Swift Package Manager resolve `lottie-ios` (the only dependency).
-3. Pick an iPhone simulator and run. With no key configured a small `mock` tag appears next to the
-   debug pill and the scripted lines play back.
+3. Pick an iPhone simulator and run. The first launch asks for the microphone and for speech
+   recognition. The first turn in each direction may ask to download Apple's English and Traditional
+   Chinese language packs. On-device translation needs iOS 18; the rest of the app still runs on iOS 17.
 
-### Real speech and translation
-
-1. Copy `Secrets.example.plist` to `yx/Secrets.plist` (gitignored; the synchronized group bundles it).
-2. Paste an API key from platform.openai.com into `OPENAI_API_KEY`. A ChatGPT subscription is not
-   enough: the key needs API billing enabled. `OPENAI_MODEL` is optional and defaults to
-   `gpt-audio-1.5`; any chat model that accepts `input_audio` works.
-3. Run on a device or the simulator (the simulator uses the Mac's microphone). The first launch asks
-   for microphone access.
-
-Each turn costs one request with up to 60 s of 16 kHz WAV inline (about 32 KB per second). The key
-is read from the app bundle, which is fine for your own phone; before anyone else installs a build,
-put the call behind a small proxy and remove the key from the app (see `TODO(security)` in
-`Secrets.swift`).
+`OpenAITranslationService` remains in the project for a build used where OpenAI's API is available.
+It is not what `ConversationViewModel.live()` calls. Wiring it back up means passing it as the
+model's service and filling `OPENAI_API_KEY` in `yx/Secrets.plist` (see `Secrets.example.plist`).
+That key would ship in the app bundle; see `TODO(security)` in `Secrets.swift`.
 
 The project uses Xcode's file-system-synchronized groups: anything dropped into `yx/` becomes part of
 the target. If you ever need to regenerate the project, `project.yml` mirrors it for
@@ -49,12 +42,10 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   never decide what comes next.
 - `TranslationService.swift` is the Foundation-only boundary: `RecordedAudio` in, `TranslatedTurn`
   (`transcript`, `translation`) out, plus `MockTranslationService`, which replays `MockExchange.sample`.
-  `OpenAITranslationService` is the live implementation: one chat-completions call with the WAV as an
-  `input_audio` part and a prompt that asks for `{"transcript", "translation"}` as JSON. Side 1's
-  English is translated into standard written Chinese for Hong Kong (書面語, Traditional); side 2's
-  Cantonese is transcribed as spoken and translated into natural English. The register lives in one
-  prompt constant. `Secrets.swift` reads the plist and builds the live model
-  (`ConversationViewModel.live()`).
+  `AppleTranslationService` is the live implementation: Apple's speech recognizer (`en-US` for side 1,
+  `zh-HK` for side 2) writes down the clip, then the Translation framework turns it into Traditional
+  Chinese or English. The result is written Chinese, not colloquial Cantonese. `OpenAITranslationService`
+  is the earlier cloud implementation and is unused by `ConversationViewModel.live()`.
 - `SeamButton` sits on the hairline, half on each face. When idle it is the GO tile (`GoTile.swift`,
   built 1 : 1 from the `GO BUTTON` component in Figma: a 150 × 208 two-of-circles mahjong tile whose
   circles read G and O); during the intro countdown the seam is empty; from side 1's first turn on it is
