@@ -87,32 +87,32 @@ struct OpenAITranslationService: TranslationService {
 
     // MARK: Response
 
-    private struct ChatResponse: Decodable {
-        struct Choice: Decodable {
-            struct Message: Decodable { let content: String? }
-            let message: Message
-        }
-        let choices: [Choice]
-    }
-
     private struct Turn: Decodable {
         let transcript: String
         let translation: String
     }
 
     /// The assistant text inside an OpenAI-compatible chat completion. Grok uses the same shape.
+    /// `content` is a string, or a list of parts each carrying `text`.
     static func messageText(in data: Data) throws -> String {
-        do {
-            let chat = try JSONDecoder().decode(ChatResponse.self, from: data)
-            guard let text = chat.choices.first?.message.content else {
-                throw TranslationError.badResponse("no message content")
-            }
-            return text
-        } catch let error as TranslationError {
-            throw error
-        } catch {
+        guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let choices = object["choices"] as? [[String: Any]],
+              let message = choices.first?["message"] as? [String: Any]
+        else {
             throw TranslationError.badResponse(snippet(of: data))
         }
+        let text: String
+        if let content = message["content"] as? String {
+            text = content
+        } else if let parts = message["content"] as? [[String: Any]] {
+            text = parts.compactMap { $0["text"] as? String }.joined()
+        } else {
+            text = ""
+        }
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            throw TranslationError.badResponse("no message content")
+        }
+        return text
     }
 
     static func parse(_ data: Data) throws -> TranslatedTurn {
