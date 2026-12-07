@@ -67,12 +67,12 @@ struct GrokTranslationService: TranslationService {
     // MARK: Translation
 
     private func render(_ transcript: String, as instruction: String) async throws -> String {
-        // grok-4.7 thinks at "high" unless told otherwise. Medium is the requested
-        // balance: shorter than the default, more thought than "low". The wording is unchanged.
+        // grok-4.7 thinks at "high" unless told otherwise, which is the long pause on
+        // Translating…. A one-line interpretation only needs "low". The wording is unchanged.
         let payload: [String: Any] = [
             "model": model,
             "temperature": 0.2,
-            "reasoning_effort": "medium",
+            "reasoning_effort": "low",
             "messages": [
                 ["role": "system", "content": instruction],
                 ["role": "user", "content": transcript],
