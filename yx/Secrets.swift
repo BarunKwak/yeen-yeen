@@ -3,15 +3,15 @@ import Foundation
 /// Reads `yx/Secrets.plist`, which is gitignored. Copy `Secrets.example.plist` from the repo root to
 /// `yx/Secrets.plist` and fill in `OPENAI_API_KEY`; the synchronized group bundles it automatically.
 ///
-/// The live pipeline no longer reads this file. `ConversationViewModel.live()` uses on-device
-/// Apple speech recognition and translation, which works in Hong Kong and needs no key.
-/// `OpenAITranslationService` is still available for a build used somewhere OpenAI serves;
-/// constructing it needs the key below.
+/// The live pipeline reads `XAI_API_KEY` (console.x.ai). A Cursor subscription is not that key.
+/// With no key the app runs the scripted mock. `OPENAI_API_KEY` is only for
+/// `OpenAITranslationService`, which `live()` does not call.
 ///
 /// TODO(security): a key pasted here ships inside the app bundle. Fine for your own device; before
-/// anyone else installs a build that calls OpenAI, move that call behind a small proxy and delete
-/// the key from the app.
+/// anyone else installs a build, move the call behind a small proxy and delete the key from the app.
 enum Secrets {
+    static let xaiKey: String? = value("XAI_API_KEY")
+    static let xaiModel: String? = value("XAI_MODEL")
     static let openAIKey: String? = value("OPENAI_API_KEY")
     static let openAIModel: String? = value("OPENAI_MODEL")
 
@@ -28,16 +28,23 @@ enum Secrets {
 }
 
 extension ConversationViewModel {
-    /// The app's real model: microphone recorder plus on-device recognition and translation.
+    /// Microphone plus the Grok pipeline when `XAI_API_KEY` is set, otherwise the scripted mock.
     static func live() -> ConversationViewModel {
-        ConversationViewModel(
+        let service: TranslationService?
+        if let key = Secrets.xaiKey {
+            var grok = GrokTranslationService(apiKey: key)
+            if let model = Secrets.xaiModel { grok.model = model }
+            service = grok
+        } else {
+            service = nil
+        }
+        return ConversationViewModel(
             sounds: .shared,
             recorder: SpeechRecorder(),
-            service: AppleTranslationService.shared
+            service: service
         )
     }
 
-    /// The shipping app recognizes and translates on device, so the debug "mock" tag stays hidden.
-    /// The scripted mock is still what you get by passing `service: nil`.
-    static var isLivePipelineConfigured: Bool { true }
+    /// `true` when turns are sent to xAI rather than the script being replayed.
+    static var isLivePipelineConfigured: Bool { Secrets.xaiKey != nil }
 }

@@ -100,20 +100,23 @@ struct OpenAITranslationService: TranslationService {
         let translation: String
     }
 
-    static func parse(_ data: Data) throws -> TranslatedTurn {
-        let content: String
+    /// The assistant text inside an OpenAI-compatible chat completion. Grok uses the same shape.
+    static func messageText(in data: Data) throws -> String {
         do {
             let chat = try JSONDecoder().decode(ChatResponse.self, from: data)
             guard let text = chat.choices.first?.message.content else {
                 throw TranslationError.badResponse("no message content")
             }
-            content = text
+            return text
         } catch let error as TranslationError {
             throw error
         } catch {
             throw TranslationError.badResponse(snippet(of: data))
         }
+    }
 
+    static func parse(_ data: Data) throws -> TranslatedTurn {
+        let content = try messageText(in: data)
         // Tolerate a code fence or a sentence around the JSON object.
         guard let open = content.firstIndex(of: "{"), let close = content.lastIndex(of: "}"), open < close,
               let json = String(content[open...close]).data(using: .utf8),

@@ -1,23 +1,28 @@
 # yx
 
-Two-sided conversation app for iOS 17+. The conversation loop is real: each turn is recorded from the
-microphone, recognized on the phone (English or Cantonese), and translated on the phone into
-Traditional Chinese or English. That works in Hong Kong and needs no API key. The first turn in each
-direction may ask to download Apple's language packs. A scripted mock is still available by
-constructing the model with no translation service. No persistence or summary screen yet.
+Two-sided conversation app for iOS 17+. Each turn is recorded from the microphone and sent to xAI:
+Grok transcribes it (English, or Cantonese as `yue`, not Mandarin) and rewrites the other side in
+spoken Cantonese or spoken English. That call uses `api.x.ai`, which is separate from a Cursor
+subscription. With no key the app replays a scripted conversation. No persistence or summary screen yet.
 
 ## Run
 
 1. Open `yx.xcodeproj` in Xcode 16 or newer.
 2. Let Swift Package Manager resolve `lottie-ios` (the only dependency).
-3. Pick an iPhone simulator and run. The first launch asks for the microphone and for speech
-   recognition. The first turn in each direction may ask to download Apple's English and Traditional
-   Chinese language packs. On-device translation needs iOS 18; the rest of the app still runs on iOS 17.
+3. Pick an iPhone simulator and run. With no key a small `mock` tag appears and the script plays back.
 
-`OpenAITranslationService` remains in the project for a build used where OpenAI's API is available.
-It is not what `ConversationViewModel.live()` calls. Wiring it back up means passing it as the
-model's service and filling `OPENAI_API_KEY` in `yx/Secrets.plist` (see `Secrets.example.plist`).
-That key would ship in the app bundle; see `TODO(security)` in `Secrets.swift`.
+### Real speech and Cantonese
+
+1. Create an API key at console.x.ai. A Cursor or Grok app subscription is not this key.
+2. Copy `Secrets.example.plist` to `yx/Secrets.plist` (gitignored) and paste the key into `XAI_API_KEY`.
+   `XAI_MODEL` is optional and defaults to `grok-4.7`.
+3. Run on a device. The first launch asks for the microphone.
+
+Each turn is two requests: speech-to-text (`grok-voice-transcribe-2.0`, language `en` or `yue`), then
+a short chat completion that turns English into colloquial Cantonese, or leaves the Cantonese
+transcript as heard and writes the English. The key ships in the bundle; see `TODO(security)` in
+`Secrets.swift`. `AppleTranslationService` and `OpenAITranslationService` stay in the project and are
+not what `ConversationViewModel.live()` calls.
 
 The project uses Xcode's file-system-synchronized groups: anything dropped into `yx/` becomes part of
 the target. If you ever need to regenerate the project, `project.yml` mirrors it for
@@ -42,10 +47,10 @@ the target. If you ever need to regenerate the project, `project.yml` mirrors it
   never decide what comes next.
 - `TranslationService.swift` is the Foundation-only boundary: `RecordedAudio` in, `TranslatedTurn`
   (`transcript`, `translation`) out, plus `MockTranslationService`, which replays `MockExchange.sample`.
-  `AppleTranslationService` is the live implementation: Apple's speech recognizer (`en-US` for side 1,
-  `zh-HK` for side 2) writes down the clip, then the Translation framework turns it into Traditional
-  Chinese or English. The result is written Chinese, not colloquial Cantonese. `OpenAITranslationService`
-  is the earlier cloud implementation and is unused by `ConversationViewModel.live()`.
+  `GrokTranslationService` is the live implementation: xAI speech-to-text (`en` or `yue`) and then
+  `grok-4.7` for the other language, colloquial Cantonese rather than written Mandarin.
+  `AppleTranslationService` and `OpenAITranslationService` are earlier implementations and are unused
+  by `ConversationViewModel.live()`.
 - `SeamButton` sits on the hairline, half on each face. When idle it is the GO tile (`GoTile.swift`,
   built 1 : 1 from the `GO BUTTON` component in Figma: a 150 × 208 two-of-circles mahjong tile whose
   circles read G and O); during the intro countdown the seam is empty; from side 1's first turn on it is
