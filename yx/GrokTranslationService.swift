@@ -24,13 +24,13 @@ struct GrokTranslationService: TranslationService {
         let transcript = heard.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !transcript.isEmpty else { throw TranslationError.noSpeech }
 
-        let instruction = side == .side1 ? Prompt.englishToCantonese : Prompt.cantoneseToEnglish
-        do {
-            let translation = try await render(transcript, as: instruction)
-            return TranslatedTurn(transcript: transcript, translation: translation)
-        } catch {
-            let detail = (error as? LocalizedError)?.errorDescription ?? "The translation failed."
-            throw TranslationError.unfinished(transcript: transcript, detail: detail)
+        switch side {
+        case .side1:
+            let cantonese = try await render(transcript, as: Prompt.englishToCantonese)
+            return TranslatedTurn(transcript: transcript, translation: cantonese)
+        case .side2:
+            let english = try await render(transcript, as: Prompt.cantoneseToEnglish)
+            return TranslatedTurn(transcript: transcript, translation: english)
         }
     }
 
@@ -67,14 +67,9 @@ struct GrokTranslationService: TranslationService {
     // MARK: Translation
 
     private func render(_ transcript: String, as instruction: String) async throws -> String {
-        // grok-4.7 reasons at "high" unless told otherwise, and that think can outlast this
-        // request. A one-line interpretation only needs "low", or the screen stays on
-        // Translating… and the words never appear.
         let payload: [String: Any] = [
             "model": model,
             "temperature": 0.2,
-            "reasoning_effort": "low",
-            "max_tokens": 200,
             "messages": [
                 ["role": "system", "content": instruction],
                 ["role": "user", "content": transcript],
@@ -114,24 +109,15 @@ struct GrokTranslationService: TranslationService {
         static let englishToCantonese = """
         You are interpreting for a Cantonese speaker in Hong Kong. The user message is what an \
         English speaker just said. Reply with only the spoken Cantonese, in Traditional characters, \
-        the way a person in Hong Kong would say it out loud. Keep names as they were spoken. \
-        Use colloquial Cantonese wording \
+        the way a person in Hong Kong would say it out loud. Use colloquial Cantonese wording \
         (for example 唔係, 佢, 喺, 嘅, 咗). Do not use written Mandarin, standard written Chinese \
         (書面語), or simplified characters. Do not add quotes, labels, or explanation.
         """
 
         static let cantoneseToEnglish = """
-        You are interpreting for an English speaker. The user message is one line of spoken Hong Kong \
-        Cantonese. Reply with only that line in natural spoken English.
-
-        Translate the user's message. Do not add a meal, a time of day, or a plan that was not \
-        spoken. Keep "want" as "want".
-
-        These are names, not the meaning of each character. 西多士 is French toast. 西式多士 is \
-        French toast. 菠蘿包 is a pineapple bun. 奶茶 is milk tea. 的士 is a taxi.
-
-        When the line is 聽日我想食西多士, the English is "Tomorrow I want to eat French toast." \
-        Use that sentence only when they said that line. Do not add quotes, labels, or explanation.
+        You are interpreting for an English speaker. The user message is Cantonese, written the way \
+        it was spoken. Reply with only the same meaning in natural spoken English. Do not add \
+        quotes, labels, or explanation.
         """
     }
 }

@@ -18,8 +18,6 @@ struct FaceView: View {
     var line: TranscriptLine? = nil
     /// What to say in the error phase.
     var failure: TurnFailure = .noSpeech
-    /// Words that were heard when the rewrite failed. Shown under the error headline.
-    var heard: String? = nil
     /// Live microphone level, 0…1, for the meter under the mic while recording.
     var inputLevel: Double = 0
     /// Safe-area room this face must leave on its outer and long edges.
@@ -153,9 +151,9 @@ struct FaceView: View {
                     .foregroundStyle(colors.accent)
                 switch failure {
                 case .noSpeech:
-                    headline(copy.error, secondary: heard ?? copy.errorSecondary)
+                    headline(copy.error, secondary: copy.errorSecondary)
                 case .service:
-                    headline(copy.serviceError, secondary: heard ?? copy.serviceErrorSecondary)
+                    headline(copy.serviceError, secondary: copy.serviceErrorSecondary)
                 }
             }
         case .errorOther:
