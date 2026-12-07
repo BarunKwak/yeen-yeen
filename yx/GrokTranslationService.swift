@@ -24,13 +24,13 @@ struct GrokTranslationService: TranslationService {
         let transcript = heard.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !transcript.isEmpty else { throw TranslationError.noSpeech }
 
-        switch side {
-        case .side1:
-            let cantonese = try await render(transcript, as: Prompt.englishToCantonese)
-            return TranslatedTurn(transcript: transcript, translation: cantonese)
-        case .side2:
-            let english = try await render(transcript, as: Prompt.cantoneseToEnglish)
-            return TranslatedTurn(transcript: transcript, translation: english)
+        let instruction = side == .side1 ? Prompt.englishToCantonese : Prompt.cantoneseToEnglish
+        do {
+            let translation = try await render(transcript, as: instruction)
+            return TranslatedTurn(transcript: transcript, translation: translation)
+        } catch {
+            let detail = (error as? LocalizedError)?.errorDescription ?? "The translation failed."
+            throw TranslationError.unfinished(transcript: transcript, detail: detail)
         }
     }
 
@@ -67,9 +67,14 @@ struct GrokTranslationService: TranslationService {
     // MARK: Translation
 
     private func render(_ transcript: String, as instruction: String) async throws -> String {
+        // grok-4.7 reasons at "high" unless told otherwise, and that think can outlast this
+        // request. A one-line interpretation only needs "low", or the screen stays on
+        // Translating… and the words never appear.
         let payload: [String: Any] = [
             "model": model,
             "temperature": 0.2,
+            "reasoning_effort": "low",
+            "max_tokens": 200,
             "messages": [
                 ["role": "system", "content": instruction],
                 ["role": "user", "content": transcript],
@@ -109,7 +114,8 @@ struct GrokTranslationService: TranslationService {
         static let englishToCantonese = """
         You are interpreting for a Cantonese speaker in Hong Kong. The user message is what an \
         English speaker just said. Reply with only the spoken Cantonese, in Traditional characters, \
-        the way a person in Hong Kong would say it out loud. Use colloquial Cantonese wording \
+        the way a person in Hong Kong would say it out loud. Keep names as they were spoken. \
+        Use colloquial Cantonese wording \
         (for example 唔係, 佢, 喺, 嘅, 咗). Do not use written Mandarin, standard written Chinese \
         (書面語), or simplified characters. Do not add quotes, labels, or explanation.
         """

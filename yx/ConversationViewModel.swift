@@ -79,6 +79,9 @@ final class ConversationViewModel {
     /// Why the last turn failed, for the debug overlay. Cleared when a new turn starts processing.
     private(set) var lastError: String?
 
+    /// What was heard when the rewrite failed, shown under the error so the words are not lost.
+    private(set) var lastHeard: String?
+
     /// What the faces should say about the failure while a failed state is up.
     private(set) var lastFailure: TurnFailure = .noSpeech
 
@@ -276,6 +279,7 @@ final class ConversationViewModel {
             history = []
         case .recordingSide1, .recordingSide2:
             currentLine = nil
+            lastHeard = nil
             do {
                 try recorder.start()
                 startMetering()
@@ -312,13 +316,10 @@ final class ConversationViewModel {
         let audio = lastAudio
         lastAudio = nil
         lastError = nil
+        lastHeard = nil
         pipelineTask = Task { [weak self] in
             guard let self else { return }
             do {
-                // A recording that never rose above the noise floor isn't worth a round trip.
-                if let peak = audio?.peakLevel, peak < Self.silenceThreshold {
-                    throw TranslationError.noSpeech
-                }
                 let turn = try await service.translate(audio, spokenBy: side)
                 guard !Task.isCancelled, state == processingState else { return }
                 guard !turn.transcript.isEmpty else { throw TranslationError.noSpeech }
@@ -326,14 +327,17 @@ final class ConversationViewModel {
                 if autoAdvances { advance() }
             } catch {
                 guard !Task.isCancelled, state == processingState else { return }
-                lastError = error.localizedDescription
+                if case let TranslationError.unfinished(transcript, detail) = error {
+                    lastHeard = transcript
+                    lastError = detail
+                } else {
+                    lastHeard = nil
+                    lastError = error.localizedDescription
+                }
                 failCurrentTurn(Self.failure(for: error))
             }
         }
     }
-
-    /// Peak input level (0…1) below which a recording is treated as silence. −44 dB on the meter's scale.
-    private static let silenceThreshold = 0.12
 
     private static func failure(for error: Error) -> TurnFailure {
         switch error as? TranslationError {

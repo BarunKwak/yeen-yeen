@@ -34,6 +34,8 @@ enum TranslationError: LocalizedError, Equatable {
     case missingAPIKey
     case http(Int, String)
     case badResponse(String)
+    /// Speech came back, and the rewrite did not. `transcript` is what was said.
+    case unfinished(transcript: String, detail: String)
 
     var errorDescription: String? {
         switch self {
@@ -42,6 +44,7 @@ enum TranslationError: LocalizedError, Equatable {
         case .missingAPIKey: return "OPENAI_API_KEY is missing from Secrets.plist."
         case .http(let code, let body): return "HTTP \(code): \(body)"
         case .badResponse(let detail): return "Unexpected response: \(detail)"
+        case .unfinished(let transcript, let detail): return "\(transcript) — \(detail)"
         }
     }
 }

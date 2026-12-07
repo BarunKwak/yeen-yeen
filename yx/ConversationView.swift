@@ -223,6 +223,7 @@ struct ConversationView: View {
             countdown: model.countdown,
             line: model.currentLine,
             failure: model.lastFailure,
+            heard: model.lastHeard,
             inputLevel: model.inputLevel,
             inset: inset,
             onDone: { model.done() },
