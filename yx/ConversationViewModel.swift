@@ -111,6 +111,8 @@ final class ConversationViewModel {
     private var lastAudio: RecordedAudio?
     /// The pipeline's result, shown when the matching transcript state is entered.
     private var pendingLine: TranscriptLine?
+    /// Seconds left on a translated line. `moreTime()` adds to this while the hold is counting down.
+    private var transcriptSecondsRemaining = 0
 
     /// - Parameter service: `nil` uses the scripted mock, with its delay scaled like everything else.
     init(
@@ -179,6 +181,16 @@ final class ConversationViewModel {
     func skipTranscript() {
         guard state.isShowingTranscript else { return }
         advance()
+    }
+
+    /// Side 1 needs longer to read the translated line. Each tap adds ten seconds to the hold
+    /// and to the seam die's clock. The wording of the line does not change.
+    func moreTime() {
+        guard state.isShowingTranscript else { return }
+        transcriptSecondsRemaining += 10
+        if let timer = phaseTimer {
+            phaseTimer = PhaseTimer(start: timer.start, duration: timer.duration + 10 * timeScale)
+        }
     }
 
     /// Freeze the conversation (Pause tile). The recorder stops and that audio is dropped, any
@@ -286,6 +298,7 @@ final class ConversationViewModel {
         case .processingSide1, .processingSide2:
             runPipeline(for: newState)
         case .showingTranscriptSide1, .showingTranscriptSide2:
+            transcriptSecondsRemaining = max(1, Int(newState.autoAdvanceDelay?.seconds ?? 5))
             if let line = pendingLine {
                 record(line)
                 pendingLine = nil
@@ -381,15 +394,20 @@ final class ConversationViewModel {
 
             guard autoAdvances, let delay = enteredState.autoAdvanceDelay else { return }
             if enteredState.isShowingTranscript {
-                // One click per face of the seam die (5, 4, 3, 2, 1) while the translated line is up;
-                // the tile reads the same clock through `phaseTimer`.
-                let whole = max(1, Int(delay.seconds))
-                sounds.play(.tick)
-                for _ in 1..<whole {
-                    try await sleep(.seconds(1))
-                    sounds.play(.tick)
+                // One click per second while the translated line is up; the tile reads the same
+                // clock through `phaseTimer`. `moreTime()` can add seconds between clicks.
+                if transcriptSecondsRemaining < 1 {
+                    transcriptSecondsRemaining = max(1, Int(delay.seconds))
                 }
-                try await sleep(delay - .seconds(whole - 1))
+                sounds.play(.tick)
+                while transcriptSecondsRemaining > 0 {
+                    try await sleep(.seconds(1))
+                    guard !Task.isCancelled, state == enteredState else { return }
+                    transcriptSecondsRemaining -= 1
+                    if transcriptSecondsRemaining > 0 {
+                        sounds.play(.tick)
+                    }
+                }
             } else {
                 try await sleep(delay)
             }

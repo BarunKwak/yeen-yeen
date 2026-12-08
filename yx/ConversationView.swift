@@ -229,6 +229,7 @@ struct ConversationView: View {
             onRetry: { model.retry() },
             onSkip: { model.skip() },
             onSkipTranscript: side == .side1 ? { model.skipTranscript() } : nil,
+            onMoreTime: side == .side1 ? { model.moreTime() } : nil,
             namespace: namespace
         )
     }

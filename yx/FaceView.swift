@@ -3,7 +3,7 @@ import SwiftUI
 /// One of the two faces of the phone. Purely presentational: it renders a `FacePhase` and never
 /// decides what comes next. The parent handles rotation so side 2 reads upright from across the table.
 ///
-/// Every button that belongs to a face (Done, Retry, Skip) is rendered here, anchored to the face's
+/// Every button that belongs to a face (Done, Retry, Skip, More time) is rendered here, anchored to the face's
 /// bottom edge, so it rotates with the face and never jumps between phases. The parent supplies the
 /// intents; a `nil` closure hides that button. GO, Pause / Play and End Conversation live on the seam.
 ///
@@ -27,6 +27,8 @@ struct FaceView: View {
     var onSkip: (() -> Void)? = nil
     /// Side 1 only: dismiss the translated line early.
     var onSkipTranscript: (() -> Void)? = nil
+    /// Side 1 only: keep the translated line up longer.
+    var onMoreTime: (() -> Void)? = nil
     let namespace: Namespace.ID
 
     @State private var transcriptLabelHeight: CGFloat = 0
@@ -189,8 +191,9 @@ struct FaceView: View {
     }
 
     /// The turn's call to action spans the face's far edge, nearest that person's hand.
-    /// Done and Retry are primary; Skip is secondary. Skip and Retry split the width on an error, and
-    /// every other button runs the full width.
+    /// Done and Retry are primary; Skip and More time are secondary. Skip and Retry split the width
+    /// on an error, More time and Skip split it under a translated line, and every other button
+    /// runs the full width.
     @ViewBuilder
     private var actionBar: some View {
         switch phase {
@@ -208,8 +211,13 @@ struct FaceView: View {
                 }
             }
         case .transcript:
-            if let onSkipTranscript {
-                faceButton(copy.skipButton, prominent: false, action: onSkipTranscript)
+            HStack(spacing: 12) {
+                if let onMoreTime {
+                    faceButton(copy.moreTimeButton, prominent: false, action: onMoreTime)
+                }
+                if let onSkipTranscript {
+                    faceButton(copy.skipButton, prominent: false, action: onSkipTranscript)
+                }
             }
         default:
             EmptyView()
@@ -266,6 +274,7 @@ struct FaceView: View {
             Text(title)
                 .textStyle(.button)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
         }
         .buttonStyle(FaceButtonStyle(
             fill: prominent ? colors.buttonFill : colors.card,
@@ -522,6 +531,7 @@ struct FaceCopy {
     let serviceErrorSecondary: String?
     let retryButton: String
     let skipButton: String
+    let moreTimeButton: String
     let you: String
     let them: String
     let turn: String
@@ -552,6 +562,7 @@ struct FaceCopy {
                 serviceErrorSecondary: "Check the connection and try again",
                 retryButton: "Retry",
                 skipButton: "Skip",
+                moreTimeButton: "More time",
                 you: "You",
                 them: "Them",
                 turn: "Turn",
@@ -579,6 +590,7 @@ struct FaceCopy {
                 serviceErrorSecondary: "請檢查網絡連線後重試",
                 retryButton: "重試",
                 skipButton: "略過",
+                moreTimeButton: "多一點時間",
                 you: "你",
                 them: "對方",
                 turn: "輪到你",
@@ -685,6 +697,7 @@ private struct FacePreview: View {
             onRetry: {},
             onSkip: {},
             onSkipTranscript: side == .side1 ? {} : nil,
+            onMoreTime: side == .side1 ? {} : nil,
             namespace: namespace
         )
         .frame(height: 340)
