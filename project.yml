@@ -1,0 +1,40 @@
+# XcodeGen spec mirroring yx.xcodeproj. Only needed if you want to regenerate the project:
+#   brew install xcodegen && xcodegen generate
+# Keep build settings in sync with yx.xcodeproj/project.pbxproj.
+name: yx
+options:
+  bundleIdPrefix: com.yeenyeen
+  deploymentTarget:
+    iOS: "17.0"
+  xcodeVersion: "16.0"
+  developmentLanguage: en
+packages:
+  Lottie:
+    url: https://github.com/airbnb/lottie-ios
+    from: 4.5.0
+targets:
+  yx:
+    type: application
+    platform: iOS
+    sources:
+      - path: yx
+    dependencies:
+      - package: Lottie
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.yeenyeen.yx
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: 1
+        SWIFT_VERSION: 5.0
+        GENERATE_INFOPLIST_FILE: YES
+        DEVELOPMENT_ASSET_PATHS: '"yx/Preview Content"'
+        ENABLE_PREVIEWS: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: yx records what each person says so it can be translated for the other.
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: yx uses speech recognition on this iPhone to write down what each person says.
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIStatusBarHidden: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        INFOPLIST_KEY_UIUserInterfaceStyle: Light
